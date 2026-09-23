@@ -96,7 +96,7 @@ pub(crate) enum Type {
     /// `Self`
     Self_,
     /// Instantiation of a generic type with 1 parameter that is defined in the runtime crate.
-    RtGen(RtGen, Scalar),
+    RtGen(RtGen, ScalarOrSimd),
     /// Rust atomic type, e.g. [`core::sync::atomic::AtomicU32`],
     Atomic(Scalar),
     /// Rust scalar type, e.g. [`u32`].
@@ -128,6 +128,21 @@ pub(crate) enum Type {
     User(Ident, Generics),
     /// `impl Into<T>`.
     ImplInto(Box<Type>),
+}
+
+/// A type that is either a scalar type or a SIMD vector type.
+#[derive(Clone, Copy)]
+pub(crate) struct ScalarOrSimd {
+    pub lanes: Lanes,
+    pub scalar: Scalar,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Lanes {
+    /// One lane, i.e. plain Rust scalars.
+    One,
+    /// SIMD types with four lanes.
+    Four,
 }
 
 /// A Rust trait or derive macro name.
@@ -554,7 +569,11 @@ impl PrintAst for Type {
         match self {
             Type::Unit => out.write_str("()"),
             Type::Self_ => out.write_str("Self"),
-            Type::RtGen(rt_gen, scalar) => write!(out, "{runtime_path}::{rt_gen}<{scalar}>"),
+            Type::RtGen(rt_gen, scalar) => {
+                write!(out, "{runtime_path}::{rt_gen}<")?;
+                scalar.write(out, ctx)?;
+                write!(out, ">")
+            }
             Type::Atomic(scalar) => write!(
                 out,
                 "::core::sync::atomic::{}",
@@ -655,6 +674,20 @@ impl PrintAst for Trait {
         };
         let runtime_path = &ctx.runtime_path;
         write!(out, "{runtime_path}::{local_name}")
+    }
+}
+
+impl PrintAst for ScalarOrSimd {
+    fn write(&self, out: &mut dyn fmt::Write, ctx: PrintCtx<'_>) -> fmt::Result {
+        let Self { lanes, scalar } = *self;
+        let runtime_path = &ctx.runtime_path;
+        match lanes {
+            // TODO: use a full path for these too (will need work on tests)
+            Lanes::One => write!(out, "{scalar}"),
+            Lanes::Four => {
+                write!(out, "{runtime_path}::{scalar}x4")
+            }
+        }
     }
 }
 

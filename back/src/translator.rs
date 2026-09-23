@@ -1729,7 +1729,8 @@ impl Translator {
 
     /// Translate the gtiven `type_handle` to [`ra::Type`] format.
     ///
-    /// The form a type takes depends on the address space in which the value of that type lives.
+    /// The form a type takes depends on the address space in which the value of that type lives,
+    /// as well as the configuration.
     pub(super) fn type_ast(
         &self,
         module: &Module,
@@ -1737,6 +1738,7 @@ impl Translator {
         type_translation: TypeTranslation,
     ) -> Result<ra::Type, Error> {
         match module.types[type_handle].inner {
+            // TODO: we need to generate SIMD-valued versions of (some) structs
             TypeInner::Struct { .. } => Ok(ra::Type::User(
                 self.name(&NameKey::Type(type_handle)),
                 ra::Generics::None,
@@ -1751,20 +1753,35 @@ impl Translator {
         inner: &TypeInner,
         type_translation: TypeTranslation,
     ) -> Result<ra::Type, Error> {
+        let simd = self.config.flags.contains(WriterFlags::SIMD);
+
+        // Translation of a single `Scalar` when we don’t have a `RustScalar` special case.
+        let translate_scalar_no_rust = |scalar: naga::Scalar| -> Result<ra::ScalarOrSimd, Error> {
+            let lanes = match (type_translation, simd) {
+                (TypeTranslation::Simd, true) => ra::Lanes::Four,
+                _ => ra::Lanes::One,
+            };
+            Ok(ra::ScalarOrSimd {
+                lanes,
+                scalar: scalar.try_into()?,
+            })
+        };
+
         Ok(match *inner {
             TypeInner::Vector { size, scalar } => {
-                ra::Type::RtGen(ra::RtGen::vector(size), scalar.try_into()?)
+                ra::Type::RtGen(ra::RtGen::vector(size), translate_scalar_no_rust(scalar)?)
             }
             TypeInner::Matrix {
                 columns,
                 rows,
                 scalar,
-            } => ra::Type::RtGen(ra::RtGen::matrix(columns, rows), scalar.try_into()?),
+            } => ra::Type::RtGen(
+                ra::RtGen::matrix(columns, rows),
+                translate_scalar_no_rust(scalar)?,
+            ),
             TypeInner::Scalar(scalar) => match type_translation {
                 TypeTranslation::RustScalar => ra::Type::BareScalar(scalar.try_into()?),
-                TypeTranslation::ShaderScalar | TypeTranslation::Simd => {
-                    ra::Type::RtGen(ra::RtGen::Scalar, scalar.try_into()?)
-                }
+                _ => ra::Type::RtGen(ra::RtGen::Scalar, translate_scalar_no_rust(scalar)?),
             },
 
             TypeInner::Sampler { comparison: false } => ra::Type::Sampler,
