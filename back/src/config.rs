@@ -75,6 +75,19 @@ impl Config {
         self
     }
 
+    /// Sets whether to generate code that processes multiple input values simultaneously.
+    ///
+    /// If this is `true`, input must be provided in groups of 4.
+    /// If this is `false`, shader code cannot use derivative and subgroup operations.
+    ///
+    /// The default is `false`.
+    #[must_use]
+    #[doc(hidden)] // feature does not work yet
+    pub fn simd(mut self, value: bool) -> Self {
+        self.flags.set(WriterFlags::SIMD, value);
+        self
+    }
+
     /// Sets whether the generated code contains explicit types when they could be omitted.
     ///
     /// The default is `false`.
@@ -290,22 +303,27 @@ bitflags::bitflags! {
         ///
         /// If the shader documentation has code blocks or indented text, this may result in
         /// creating spurious failing Rust doc-tests.
-        const INCLUDE_DOCUMENTATION = 1 << 5;
+        const INCLUDE_DOCUMENTATION = 1 << 1;
+
+        /// Generate SIMD code, and enable use of derivative and subgroup operations.
+        ///
+        /// This flag is not yet implemented.
+        const SIMD = 1 << 2;
 
         /// Always annotate the type information instead of inferring.
-        const EXPLICIT_TYPES = 1 << 1;
+        const EXPLICIT_TYPES = 1 << 3;
 
         /// Generate code using raw pointers instead of references.
         /// The resulting code is `unsafe` and may be unsound if the input module
         /// uses pointers incorrectly.
-        const RAW_POINTERS = 1 << 2;
+        const RAW_POINTERS = 1 << 4;
 
         /// Generate items with `pub` visibility instead of private.
-        const PUBLIC = 1 << 3;
+        const PUBLIC = 1 << 5;
 
         /// Allow the generated code to panic on entering code that cannot be
         /// translated, rather than failing generation.
-        const ALLOW_UNIMPLEMENTED = 1 << 4;
+        const ALLOW_UNIMPLEMENTED = 1 << 6;
     }
 }
 
