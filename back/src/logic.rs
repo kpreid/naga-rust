@@ -61,15 +61,15 @@ pub(crate) enum TypeTranslation {
 
     /// Scalar types are translated to shader-behavior types, e.g.
     /// `[rt::Scalar<f32>; 10]`, without SIMD.
-    ///
-    /// This is not yet implemented and currently behaves identically to `RustScalar`.
     ShaderScalar,
 
-    /// Scalar types are translated to SIMD types which contain values for an entire workgroup.
+    /// Scalar types are translated to SIMD types which contain values processed in parallel
+    /// as if they were separate executions of the shader program.
     ///
-    /// This is not yet implemented and currently behaves identically to `ShaderScalar`.
+    /// If [`WriterFlags::SIMD`] is not set, this is identical to [`Self::ShaderScalar`].
     Simd,
 }
+
 impl From<naga::AddressSpace> for TypeTranslation {
     fn from(value: naga::AddressSpace) -> Self {
         match value {
