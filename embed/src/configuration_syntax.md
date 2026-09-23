@@ -75,3 +75,14 @@ The available configuration options are:
 
   * `derive(DeriveMacroNameHere)`: Adds `#[derive(DeriveMacroNameHere)]` to the translated struct.
   * `inline()` | `inline(always)` | `inline(never)`: Adds `#[inline]` to the translated function.
+
+<!-- SIMD is not yet implemented! This flag will do nothing or break things!
+
+* `simd = true | false` (default: `false`):
+
+  Whether to generate code that processes multiple input values simultaneously.
+
+  If this is `true`, input must be provided in groups of 4.
+  If this is `false`, shader code cannot use derivative and subgroup operations.
+
+-->

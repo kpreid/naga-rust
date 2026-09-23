@@ -107,6 +107,7 @@ impl ConfigAndStr {
                             config.resource_struct(input.expect_eq()?.expect_ident()?)
                         }
                         "rule" => config.rule(parse_rule(&mut input)?),
+                        "simd" => config.simd(input.expect_eq()?.expect_bool()?),
                         _ => {
                             return Err(MacroError::new(
                                 option_name_ident.span(),
