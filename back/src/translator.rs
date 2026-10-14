@@ -919,16 +919,24 @@ impl Translator {
             Statement::ControlBarrier(_) | Statement::MemoryBarrier(_) => {
                 vec![self.unimplemented_stmt("barriers")?]
             }
-            Statement::RayQuery { .. } | Statement::RayPipelineFunction(_) => {
+            Statement::RayQuery { .. }
+            | Statement::RayPipelineFunction(_)
+            | Statement::HitObject { .. } => {
                 vec![self.unimplemented_stmt("raytracing")?]
             }
             Statement::SubgroupBallot { .. }
             | Statement::SubgroupCollectiveOperation { .. }
-            | Statement::SubgroupGather { .. } => {
+            | Statement::SubgroupGather { .. }
+            | Statement::SubgroupBallotFindBit { .. } => {
                 vec![self.unimplemented_stmt("workgroup operations")?]
             }
             Statement::CooperativeStore { .. } => {
                 vec![self.unimplemented_stmt("cooperative store")?]
+            }
+            Statement::DebugPrintf { .. } => {
+                // TODO: We can implement this, but we need to translate printf format strings
+                // to Rust format strings, carefully.
+                vec![self.unimplemented_stmt("debug printf")?]
             }
         })
     }
@@ -1441,8 +1449,11 @@ impl Translator {
 
             Expression::As {
                 expr,
-                kind: to_kind,
-                convert: to_width,
+                target:
+                    naga::Scalar {
+                        kind: to_kind,
+                        width: to_width,
+                    },
             } => {
                 use naga::ScalarKind as Sk;
                 use naga::TypeInner as Ti;
@@ -1451,30 +1462,30 @@ impl Translator {
                 let rust_expr = self.translate_expr(expr, expr_ctx)?;
 
                 match (input_type, to_kind, to_width) {
-                    (
-                        Ti::Vector { size: _, scalar: _ } | Ti::Scalar(_),
-                        to_kind,
-                        Some(to_width),
-                    ) => ra::Expr::Method(
-                        Box::new(rust_expr),
-                        Cow::Borrowed(match (to_kind, to_width) {
-                            (Sk::Sint, 4) => "cast_elem_as_i32",
-                            (Sk::Sint, 8) => "cast_elem_as_i64",
-                            (Sk::Uint, 4) => "cast_elem_as_u32",
-                            (Sk::Uint, 8) => "cast_elem_as_u64",
-                            (Sk::Float, 4) => "cast_elem_as_f32",
-                            (Sk::Float, 8) => "cast_elem_as_f64",
-                            _ => panic!(
-                                "unimplemented cast of vector to kind {to_kind:?} width {to_width:?}"
-                            ),
-                        }),
-                        vec![],
-                    ),
+                    (Ti::Vector { size: _, scalar: _ } | Ti::Scalar(_), to_kind, to_width) => {
+                        ra::Expr::Method(
+                            Box::new(rust_expr),
+                            Cow::Borrowed(match (to_kind, to_width) {
+                                (Sk::Sint, 4) => "cast_elem_as_i32",
+                                (Sk::Sint, 8) => "cast_elem_as_i64",
+                                (Sk::Uint, 4) => "cast_elem_as_u32",
+                                (Sk::Uint, 8) => "cast_elem_as_u64",
+                                (Sk::Float, 4) => "cast_elem_as_f32",
+                                (Sk::Float, 8) => "cast_elem_as_f64",
+                                _ => panic!(
+                                    "unimplemented cast of vector \
+                                    to kind {to_kind:?} width {to_width:?}"
+                                ),
+                            }),
+                            vec![],
+                        )
+                    }
                     _ => panic!(
                         "unimplemented cast {input_type:?} to kind {to_kind:?} width {to_width:?}"
                     ),
                 }
             }
+            Expression::Bitcast { .. } => self.unimplemented_expr("bitcast")?,
             Expression::Load { pointer } => {
                 self.expr_ast_with_indirection(pointer, expr_ctx, Indirection::Place)?
             }
@@ -1578,6 +1589,7 @@ impl Translator {
             }
             Expression::RayQueryGetIntersection { .. }
             | Expression::RayQueryVertexPositions { .. }
+            | Expression::HitObjectQuery { .. }
             | Expression::CooperativeLoad { .. }
             | Expression::CooperativeMultiplyAdd { .. } => unreachable!("unsupported feature"),
             //
@@ -1802,6 +1814,9 @@ impl Translator {
             }
             TypeInner::RayQuery { .. } => {
                 return Err(Error::Unimplemented("type RayQuery".into()));
+            }
+            TypeInner::HitObject => {
+                return Err(Error::Unimplemented("type HitObject".into()));
             }
             TypeInner::CooperativeMatrix { .. } => {
                 return Err(Error::Unimplemented("type CooperativeMatrix".into()));
