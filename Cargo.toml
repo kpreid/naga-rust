@@ -36,7 +36,7 @@ exhaust = { version = "0.2.0", default-features = false }
 half = { version = "2.5" } # also used publicly by naga, and *must* agree
 indoc = { version = "2.0.1", default-features = false }
 mutants = { version = ">=0.0.1, <0.0.5" }
-naga = { version = "30.0.0", default-features = false }
+naga = { version = "31.0.0", default-features = false }
 num-traits = { version = "0.2.19", default-features = false } # also used by naga
 once_cell = { version = "1.21.3", default-features = false }
 paste = {version = "1.0.15", default-features = false }
