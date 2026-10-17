@@ -302,7 +302,7 @@ pub(crate) enum Expr {
 
     /// A macro call like `format!` or `panic!`: `a!("b")`
     FormatLikeMacro {
-        macro_path: RtMacro,
+        macro_path: FormatMacro,
         format_string: FormatString,
         /// Named arguments are not supported.
         arguments: Vec<Expr>,
@@ -362,9 +362,14 @@ pub(crate) enum RtItem {
     ZeroFn,
 }
 
-/// An item in the macro namespace (macro or non-macro attribute) from the runtime crate.
-pub(crate) enum RtMacro {
+/// Name of a macro that accepts a format string and arguments.
+pub(crate) enum FormatMacro {
+    /// [`format_args!`].
+    FormatArgs,
+    /// [`unimplemented!`].
     Unimplemented,
+    /// User-provided path (not necessarily a single identifier).
+    User(String),
 }
 
 /// A block, `{ ... statement; ... tail_expr }`.
@@ -842,11 +847,8 @@ impl PrintAst for Expr {
                 format_string: FormatString(format_string),
                 arguments,
             } => {
-                write!(
-                    out,
-                    "{runtime_path}::{macro_path}!({escaped_string}",
-                    escaped_string = proc_macro2::Literal::string(format_string)
-                )?;
+                macro_path.write(out, ctx)?;
+                write!(out, "!({}", proc_macro2::Literal::string(format_string))?;
                 for argument in arguments {
                     out.write_str(", ")?;
                     argument.write(out, ctx)?;
@@ -896,12 +898,14 @@ impl fmt::Display for RtItem {
     }
 }
 
-impl fmt::Display for RtMacro {
-    /// Formats as a path relative to the runtime crate root.
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.pad(match *self {
-            RtMacro::Unimplemented => "unimplemented",
-        })
+impl PrintAst for FormatMacro {
+    fn write(&self, out: &mut dyn fmt::Write, ctx: PrintCtx<'_>) -> fmt::Result {
+        let runtime_path = &ctx.runtime_path;
+        match self {
+            FormatMacro::FormatArgs => write!(out, "{runtime_path}::format_args"),
+            FormatMacro::Unimplemented => write!(out, "{runtime_path}::unimplemented"),
+            FormatMacro::User(path_string) => out.write_str(path_string),
+        }
     }
 }
 

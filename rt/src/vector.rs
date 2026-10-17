@@ -1037,6 +1037,59 @@ impl<T: Copy> Vec4<T> {
 }
 
 // -------------------------------------------------------------------------------------------------
+// Formatting traits (used for translated debug printfs as well as for interop)
+
+macro_rules! delegate_scalar_fmt {
+    ($trait:path, $t:ty) => {
+        impl $trait for Scalar<$t> {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                <$t as $trait>::fmt(&self.0, f)
+            }
+        }
+    };
+}
+macro_rules! delegate_integer_scalar_fmts {
+    ($t:ty) => {
+        delegate_scalar_fmt!(fmt::Display, $t);
+        delegate_scalar_fmt!(fmt::Octal, $t);
+        delegate_scalar_fmt!(fmt::LowerHex, $t);
+        delegate_scalar_fmt!(fmt::UpperHex, $t);
+        delegate_scalar_fmt!(fmt::Binary, $t);
+    };
+}
+macro_rules! delegate_float_scalar_fmts {
+    ($t:ty) => {
+        delegate_scalar_fmt!(fmt::Display, $t);
+        delegate_scalar_fmt!(fmt::LowerExp, $t);
+        delegate_scalar_fmt!(fmt::UpperExp, $t);
+    };
+}
+macro_rules! delegate_pointer_scalar_fmt {
+    ([$($generics:tt)*], $pointer:ty) => {
+        impl<$($generics)*> fmt::Pointer for Scalar<$pointer> {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                <$pointer as fmt::Pointer>::fmt(&self.0, f)
+            }
+        }
+    };
+}
+
+delegate_integer_scalar_fmts!(i16);
+delegate_integer_scalar_fmts!(i32);
+delegate_integer_scalar_fmts!(i64);
+delegate_integer_scalar_fmts!(i128);
+delegate_integer_scalar_fmts!(u16);
+delegate_integer_scalar_fmts!(u32);
+delegate_integer_scalar_fmts!(u64);
+delegate_integer_scalar_fmts!(u128);
+delegate_float_scalar_fmts!(f32);
+delegate_float_scalar_fmts!(f64);
+delegate_pointer_scalar_fmt!([T], &T);
+delegate_pointer_scalar_fmt!([T], &mut T);
+delegate_pointer_scalar_fmt!([T], *const T);
+delegate_pointer_scalar_fmt!([T], *mut T);
+
+// -------------------------------------------------------------------------------------------------
 
 #[cfg(feature = "bytemuck")]
 mod impl_bytemuck {

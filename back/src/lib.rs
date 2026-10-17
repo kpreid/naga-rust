@@ -100,10 +100,10 @@ impl fmt::Debug for Rust {
 /// Rust.
 // TODO: There are probably some additional capabilities which should be enabled here
 // either because we can support them or they don’t affect us.
-pub const CAPABILITIES: Capabilities = Capabilities::FLOAT64;
+pub const CAPABILITIES: Capabilities = Capabilities::FLOAT64.union(Capabilities::DEBUG_PRINTF);
 
 /// Errors indicating that a shader cannot be translated to Rust by [`Translator`].
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 #[non_exhaustive]
 pub enum Error {
     /// The Rust backend currently does not support this particular shader functionality.

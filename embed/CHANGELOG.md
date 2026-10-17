@@ -6,10 +6,16 @@
 
 * Doc comments (as recognized by Naga frontends) may now be translated to Rust by setting the `include_documentation` option.
   For compatibility, to avoid generating broken doc-tests, this option defaults to `false`.
+* “Debug printf” statements may now be translated to Rust.
+  By default, they are printed with `eprintln!()`, but this may be changed by setting the `debug_printf_destination_macro` option.
+
+### Changed
+
+* Uses Naga v31 instead of v30.
 
 ### Removed
 
-* Entry point functions no longer receive automatically generated documentation stating that they are entry point.
+* Entry point functions no longer receive automatically generated documentation stating that they are entry points.
 
 ## 0.3.1 (2026-07-31)
 

@@ -6,9 +6,13 @@
 
 * Doc comments (as recognized by Naga frontends) may now be translated to Rust by setting the `include_documentation` option.
   For compatibility, to avoid generating broken doc-tests, this option defaults to `false`.
+* “Debug printf” statements may now be translated to Rust.
+  By default, they are printed with `eprintln!()`, but this may be changed by setting the `debug_printf_destination_macro` option.
 
 ### Changed
 
+* Uses Naga v31 instead of v30.
+* Translated code requires `naga-rust-rt` version 0.4.1 or later.
 * The API now separates translating the shader from writing the Rust program text.
   * `Writer` has been renamed to `Translator`.
   * `Writer::write()` is now `Translator::translate_module()`, which returns a `Rust` value
