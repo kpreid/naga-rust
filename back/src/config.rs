@@ -21,6 +21,7 @@ pub struct Config {
     pub(crate) resource_struct: Option<ra::Ident>,
     #[allow(dead_code, reason = "reminding ourselves of the future")]
     pub(crate) edition: Edition,
+    pub(crate) debug_printf_destination_macro: Option<Cow<'static, str>>,
     pub(crate) rules: Vec<Rule>,
 }
 
@@ -44,6 +45,7 @@ impl Config {
             global_struct: None,
             resource_struct: None,
             edition: Edition::Rust2024,
+            debug_printf_destination_macro: Some(Cow::Borrowed("::std::eprintln")),
             rules: Vec::new(),
         }
     }
@@ -178,6 +180,24 @@ impl Config {
     #[must_use]
     pub fn resource_struct(mut self, name: impl Into<String>) -> Self {
         self.resource_struct = Some(ra::ident(name.into()));
+        self
+    }
+
+    /// Sets the destination of debug printf statements in the shader code.
+    ///
+    /// If `macro_name` is [`Some`], it must contain the name (without `!`) of a
+    /// macro which accepts a format string and arguments,
+    /// such as `Some("eprintln")`, `Some("panic")` or `Some("log::debug")`.
+    ///
+    /// If `macro_name` is [`None`], then any debug printf found in the input shader will be
+    /// omitted from the translation.
+    ///
+    /// The default is `Some("::std::eprintln")`.
+    /// This default may be changed in the future to ignore debug printfs by default,
+    /// or to error if they are found.
+    #[must_use]
+    pub fn debug_printf_destination_macro(mut self, macro_path: Option<&str>) -> Self {
+        self.debug_printf_destination_macro = macro_path.map(|s| Cow::Owned(String::from(s)));
         self
     }
 

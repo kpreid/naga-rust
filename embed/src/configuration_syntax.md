@@ -7,6 +7,18 @@ The available configuration options are:
   Whether to allow the translated code to panic on entering code that cannot be
   translated, rather than failing the entire translation.
 
+* `debug_printf_destination_macro = my_macro_name_here` (default: `::std::eprintln`):
+    
+  The destination of debug printf statements in the shader code.
+  
+  Must be the name (without `!`) of a macro which accepts a format string and arguments,
+  such as `eprintln` or `panic`.
+  Currently, only single identifiers, not paths, are supported.
+  
+  The default is `::std::eprintln`.
+  This default may be changed in the future to ignore debug printfs by default,
+  or to error if they are found.
+
 * `explicit_types = true | false` (default: `true`):
 
   Whether the translated code contains explicit types when they could be omitted.

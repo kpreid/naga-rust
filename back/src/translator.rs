@@ -85,6 +85,11 @@ impl Translator {
     ///
     /// This function’s behavior is independent of prior uses of this [`Translator`].
     ///
+    /// `info` must be the result of validating `module` with [`naga::valid::Validator`].
+    /// If `info` is incorrect or if some validation was bypassed with
+    /// [`ValidationFlags`][naga::valid::ValidationFlags],
+    /// then the result may not be valid Rust code or this function may panic.
+    ///
     /// # Errors
     ///
     /// Returns an error if the module cannot be represented as Rust.
@@ -933,10 +938,51 @@ impl Translator {
             Statement::CooperativeStore { .. } => {
                 vec![self.unimplemented_stmt("cooperative store")?]
             }
-            Statement::DebugPrintf { .. } => {
-                // TODO: We can implement this, but we need to translate printf format strings
-                // to Rust format strings, carefully.
-                vec![self.unimplemented_stmt("debug printf")?]
+            Statement::DebugPrintf {
+                format: ref printf_format_string,
+                ref arguments,
+            } => {
+                let (rust_format_string, parameter_count) =
+                    self.translate_format_string(printf_format_string)?;
+
+                // This should only possibly fail if we have a mismatch between Naga’s
+                // interpretation and ours. If that happens, better to explain the
+                // problem than to generate invalid Rust.
+                assert_eq!(
+                    parameter_count,
+                    arguments.len(),
+                    "printf argument count mismatch"
+                );
+
+                let arguments = self.translate_exprs(expr_ctx, arguments.iter().copied())?;
+
+                let statement =
+                    if let Some(destination) = &self.config.debug_printf_destination_macro {
+                        ra::Statement::Expr(ra::Expr::FormatLikeMacro {
+                            macro_path: ra::FormatMacro::User(<String as From<&str>>::from(
+                                destination,
+                            )),
+                            format_string: rust_format_string,
+                            arguments,
+                        })
+                    } else {
+                        // If there is no debug printf destination, still generate a
+                        // `format_args!()` call. This ensures that turning on debug printf
+                        // cannot cause additional errors that would not have been detected.
+                        // We could remove this once we are more confident in the translation
+                        // being correct in all cases.
+                        ra::Statement::Let(
+                            ra::Pattern::Wildcard,
+                            None,
+                            Some(ra::Expr::FormatLikeMacro {
+                                macro_path: ra::FormatMacro::FormatArgs,
+                                format_string: rust_format_string,
+                                arguments,
+                            }),
+                        )
+                    };
+
+                vec![statement]
             }
         })
     }
@@ -1920,6 +1966,128 @@ impl Translator {
         })
     }
 
+    /// Translate a printf-style format string, in the format Naga’s validator accepts
+    /// (<https://docs.rs/naga/31.0.1/src/naga/valid/function.rs.html#1875>).
+    ///
+    /// Returns the Rust-style format string and the number of arguments expected
+    /// (which should be caught by Naga if it’s wrong, but we might as well check our own work).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the format string contains an element we do not recognize.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the format string is erroneous in a way that should not have passed
+    /// Naga’s validator.
+    #[allow(clippy::manual_range_patterns)]
+    fn translate_format_string(
+        &self,
+        printf_format_string: &str,
+    ) -> Result<(ra::FormatString, usize), Error> {
+        let mut rust_format_string = String::with_capacity(printf_format_string.len());
+        let mut parameter_count = 0;
+        let mut iter = printf_format_string.chars().peekable();
+
+        while let Some(c) = iter.next() {
+            match c {
+                // Parse printf-style formatting.
+                '%' => {
+                    if iter.next_if_eq(&'%').is_some() {
+                        rust_format_string.push('%');
+                        continue;
+                    } else {
+                        // The character *must* be part of a specifier, so we can start handling
+                        // that.
+                    }
+
+                    rust_format_string.push_str("{:");
+                    parameter_count += 1;
+
+                    // Parse width field.
+                    while let Some(c) = iter.next_if(char::is_ascii_digit) {
+                        // same interpretation in Rust
+                        rust_format_string.push(c);
+                    }
+
+                    // Parse precision field, passed through.
+                    // TODO: Rust and C do not perfectly agree on how precision is interpreted.
+                    // Translate the details.
+                    if iter.next_if_eq(&'.').is_some() {
+                        rust_format_string.push('.');
+                        while let Some(c) = iter.next_if(char::is_ascii_digit) {
+                            rust_format_string.push(c);
+                        }
+                    }
+
+                    // Parse vector indication (ignored for now)
+                    // Note: Naga validator does not accept this, but it is listed in
+                    // <https://vulkan.lunarg.com/doc/view/latest/windows/debug_printf.html>
+                    // so I assume we should be prepared for it.
+                    if iter.next_if_eq(&'v').is_some() {
+                        match iter
+                            .next()
+                            .unwrap_or_else(|| unreachable!("truncated format string"))
+                        {
+                            '2' | '3' | '4' => {}
+                            c => {
+                                return Err(Error::Unimplemented(format!(
+                                    "printf vector length 'v{}'",
+                                    c.escape_debug()
+                                )));
+                            }
+                        }
+
+                        // Reject vectors because we have not implemented formatting for them
+                        // and so the resulting code would not compile.
+                        return Err(Error::Unimplemented(String::from("printf with vectors")));
+                    }
+
+                    if iter.next_if_eq(&'l').is_some() {
+                        // ignore "long" length modifier
+                    }
+
+                    match iter
+                        .next()
+                        .unwrap_or_else(|| unreachable!("truncated format string"))
+                    {
+                        '%' => unreachable!("% was processed earlier"),
+
+                        'd' | 'i' | 'u' | 'f' | 'F' | 'g' | 'G' => rust_format_string.push('}'),
+                        'e' => rust_format_string.push_str("e}"),
+                        'E' => rust_format_string.push_str("E}"),
+                        'o' => rust_format_string.push_str("o}"),
+                        // Note: Naga validator does not accept 'a' | 'A',
+                        // but it is listed in <https://en.cppreference.com/c/io/fprintf> and
+                        // <https://vulkan.lunarg.com/doc/view/latest/windows/debug_printf.html>.
+                        'x' | 'a' => rust_format_string.push_str("x}"),
+                        'X' | 'A' => rust_format_string.push_str("X}"),
+                        // Note: Naga validator does not accept 'p',
+                        // but it is listed in <https://en.cppreference.com/c/io/fprintf> and
+                        // <https://vulkan.lunarg.com/doc/view/latest/windows/debug_printf.html>.
+                        'p' => rust_format_string.push_str("p}"),
+
+                        c => {
+                            return Err(Error::Unimplemented(format!(
+                                "printf specifier '{}'",
+                                c.escape_debug()
+                            )));
+                        }
+                    }
+                }
+
+                // Escape Rust format string characters.
+                '{' => rust_format_string.push_str("{{"),
+                '}' => rust_format_string.push_str("}}"),
+
+                // Pass through characters that are not special to printf or Rust.
+                _ => rust_format_string.push(c),
+            }
+        }
+
+        Ok((ra::FormatString(rust_format_string), parameter_count))
+    }
+
     /// For a feature that naga-rust does not support, either return an immediate conversion error, or emit
     /// an expression that panics when executed.
     fn unimplemented_expr(&self, unimplemented_feature: &'static str) -> Result<ra::Expr, Error> {
@@ -1930,7 +2098,7 @@ impl Translator {
 
         if self.config.flags.contains(WriterFlags::ALLOW_UNIMPLEMENTED) {
             Ok(ra::Expr::FormatLikeMacro {
-                macro_path: ra::RtMacro::Unimplemented,
+                macro_path: ra::FormatMacro::Unimplemented,
                 format_string: ra::FormatString(alloc::format!(
                     "this shader function contains a feature which \
                     cannot yet be translated to Rust, {unimplemented_feature}"

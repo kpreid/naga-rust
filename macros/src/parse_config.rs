@@ -80,6 +80,12 @@ impl ConfigAndStr {
                         "allow_unimplemented" => {
                             config.allow_unimplemented(input.expect_eq()?.expect_bool()?)
                         }
+                        "debug_printf_destination_macro" => {
+                            // TODO: parse a path, not just a string
+                            config.debug_printf_destination_macro(Some(
+                                &input.expect_eq()?.expect_ident()?,
+                            ))
+                        }
                         "explicit_types" => {
                             config.explicit_types(input.expect_eq()?.expect_bool()?)
                         }

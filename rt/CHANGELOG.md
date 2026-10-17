@@ -1,5 +1,11 @@
 # Changelog for `naga-rust-rt`
 
+## 0.4.1 (Unreleased)
+
+### Added
+
+* `std::fmt` trait implementations for `Scalar<T>` where T is a Rust numeric or pointer type.
+
 ## 0.4.0 (2026-07-31)
 
 ### Changed

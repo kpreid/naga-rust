@@ -12,6 +12,7 @@ use naga_rust_back::Config;
 // -------------------------------------------------------------------------------------------------
 
 mod control_flow;
+mod debug_printf;
 mod functions;
 mod globals;
 mod misc;
@@ -28,19 +29,23 @@ fn parse_wgsl(wgsl_source_text: &str) -> Result<naga::Module, Box<dyn ErrorTrait
     Ok(module)
 }
 
-fn parse_and_validate_wgsl(
-    wgsl_source_text: &str,
-) -> Result<(naga::Module, naga::valid::ModuleInfo), Box<dyn ErrorTrait>> {
-    let module = parse_wgsl(wgsl_source_text)?;
-
-    let module_info: naga::valid::ModuleInfo = naga::valid::Validator::new(
+fn validate(
+    module: &naga::Module,
+) -> Result<naga::valid::ModuleInfo, Box<naga::WithSpan<naga::valid::ValidationError>>> {
+    naga::valid::Validator::new(
         naga::valid::ValidationFlags::all(),
         naga_rust_back::CAPABILITIES,
     )
     .subgroup_stages(naga::valid::ShaderStages::all())
     .subgroup_operations(naga::valid::SubgroupOperationSet::all())
-    .validate(&module)?;
+    .validate(module)
+}
 
+fn parse_and_validate_wgsl(
+    wgsl_source_text: &str,
+) -> Result<(naga::Module, naga::valid::ModuleInfo), Box<dyn ErrorTrait>> {
+    let module = parse_wgsl(wgsl_source_text)?;
+    let module_info: naga::valid::ModuleInfo = validate(&module)?;
     Ok((module, module_info))
 }
 
@@ -76,20 +81,29 @@ fn translate_body(config: Config, wgsl_source_text: &str) -> String {
 
 #[track_caller]
 fn expect_error(config: Config, wgsl_source_text: &str) -> naga_rust_back::Error {
-    let module: naga::Module = Frontend::new().parse(wgsl_source_text).unwrap();
-    let module_info: naga::valid::ModuleInfo = naga::valid::Validator::new(
-        naga::valid::ValidationFlags::all(),
-        naga_rust_back::CAPABILITIES,
-    )
-    .subgroup_stages(naga::valid::ShaderStages::all())
-    .subgroup_operations(naga::valid::SubgroupOperationSet::all())
-    .validate(&module)
-    .unwrap();
+    let module: naga::Module = Frontend::new()
+        .parse(wgsl_source_text)
+        .expect("translation error, not parse error");
+    let module_info: naga::valid::ModuleInfo =
+        validate(&module).expect("our error, not Naga error");
 
     match naga_rust_back::write_string(&module, &module_info, config) {
         Ok(_) => panic!("expected error, but got success"),
         Err(e) => e,
     }
+}
+
+/// Assert there is a Naga validation error.
+///
+/// This is used to confirm we *don’t* need to handle specific cases.
+#[track_caller]
+fn expect_validation_error(
+    wgsl_source_text: &str,
+) -> Box<naga::WithSpan<naga::valid::ValidationError>> {
+    let module: naga::Module = Frontend::new()
+        .parse(wgsl_source_text)
+        .expect("validation error, not parse error");
+    validate(&module).expect_err("Naga validation error")
 }
 
 // TODO: When MSRV ≥ 1.96, use `std::assert_matches!` instead of this definition.
