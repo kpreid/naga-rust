@@ -33,8 +33,8 @@ std = ["alloc", "naga-rust-rt/std"]
 naga-rust-macros = { version = "0.4.1", path = "../macros" }
 naga-rust-rt = { version = "0.4.0", path = "../rt", default-features = false }
 
+[dev-dependencies]
 exhaust.workspace = true
-indoc.workspace = true
 pretty_assertions.workspace = true
 
 [lints]
