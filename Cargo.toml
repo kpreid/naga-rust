@@ -74,7 +74,6 @@ bool_assert_comparison = "allow" # not necessarily clearer
 # clippy::pedantic lints that are set to allow
 explicit_iter_loop = "allow"
 float_cmp = "allow"
-from_iter_instead_of_collect = "allow" # <https://github.com/rust-lang/rust-clippy/pull/16923>
 match_same_arms = "allow"
 redundant_else = "allow" # not clearer
 semicolon_if_nothing_returned = "allow" # TODO: clean up and enable
