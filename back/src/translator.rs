@@ -1361,14 +1361,18 @@ impl Translator {
                 ra::RtItem::TextureLoad,
                 [
                     self.expr_ast_with_indirection(image, expr_ctx, Indirection::Ref)?,
-                    // Kludge: `Expression::ImageLoad` documentation claims that `coordinate` always
+                    // `Expression::ImageLoad` documentation claims that `coordinate` always
                     // has `Sint` component type, but the WGSL frontend may produce `Uint` and
                     // validation does not reject this.
                     //
-                    // TODO: File issue against Naga and get this inconsistency resolved.
+                    // Per open issue <https://github.com/gfx-rs/wgpu/issues/9978>, this will
+                    // probably be resolved in favor of changing the documentation rather than
+                    // tightening input.
                     //
-                    // TODO: When we next make a breaking `naga-rust-rt` release, move this coercion
-                    // into its interface for texture loads?
+                    // Therefore, in order to give the runtime consistent types, we insert a
+                    // cast to `i32` as needed. An alternative would be to have the runtime
+                    // accept either type, but that requires introducing a new trait or two and
+                    // isn’t clearly simpler than this approach.
                     {
                         let coordinate_expr_without_conversion =
                             self.translate_expr(coordinate, expr_ctx)?;
