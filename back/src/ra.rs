@@ -23,13 +23,28 @@ use naga::back::{self, INDENT};
 
 // -------------------------------------------------------------------------------------------------
 
+/// A lifetime name or block label.
+///
+/// The enclosed string should *not* contain the `'`.
+#[derive(Clone, Copy)]
+pub(crate) struct Label(pub &'static str);
+
+impl Label {
+    /// Lifetime name used for references contained within the global or resources structs.
+    pub const GLOBALS: Self = Self("g");
+    /// Block label used for “continuing” a loop from the Naga perspective, not the Rust one.
+    pub const CONTINUE: Self = Self("naga_continue");
+    /// Block label used for “breaking” a loop from the Naga perspective, not the Rust one.
+    pub const BREAK: Self = Self("naga_break");
+}
+
 /// A set of generic parameters (of the only sorts we use).
 #[derive(Clone, Copy)]
 pub(crate) enum Generics {
     /// No generics. Prints as the empty string.
     None,
-    /// `<'g>`
-    LtG,
+    /// `<'some_lifetime>`
+    Lt(Label),
 }
 
 /// A Rust type.
@@ -90,9 +105,9 @@ pub(crate) enum Trait {
 #[derive(Clone, Copy)]
 pub(crate) enum PtrKind {
     /// `&`, possibly with a lifetime
-    Shared(Option<&'static str>),
+    Shared(Option<Label>),
     /// `&mut`, possibly with a lifetime
-    Exclusive(Option<&'static str>),
+    Exclusive(Option<Label>),
     /// `*const`
     #[expect(dead_code, reason = "our support of raw pointers is sloppy")]
     RawConst,
@@ -341,10 +356,10 @@ pub(crate) enum Statement {
     Let(Pattern, Option<Type>, Option<Expr>),
     Assign(Expr, Expr),
     Return(Option<Expr>),
-    Break(Option<&'static str>),
+    Break(Option<Label>),
 
-    Block(Option<&'static str>, Block),
-    Loop(&'static str, Block),
+    Block(Option<Label>, Block),
+    Loop(Label, Block),
     If(Box<Expr>, Block, Block),
     Match(Box<Expr>, Vec<Arm>),
 
@@ -464,11 +479,18 @@ pub(crate) trait PrintAst {
     fn write(&self, out: &mut dyn fmt::Write, ctx: PrintCtx<'_>) -> fmt::Result;
 }
 
+impl fmt::Display for Label {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self(name) = self;
+        write!(f, "'{name}")
+    }
+}
+
 impl fmt::Display for Generics {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Generics::None => Ok(()),
-            Generics::LtG => f.write_str("<'g>"),
+            Generics::Lt(lifetime) => write!(f, "<{lifetime}>"),
         }
     }
 }
@@ -547,9 +569,9 @@ impl PrintAst for Type {
                 out.write_str("&")?;
                 match ptr_kind {
                     PtrKind::Shared(None) => {}
-                    PtrKind::Shared(Some(lt)) => write!(out, "'{lt} ")?,
+                    PtrKind::Shared(Some(lt)) => write!(out, "{lt} ")?,
                     PtrKind::Exclusive(None) => out.write_str("mut ")?,
-                    PtrKind::Exclusive(Some(lt)) => write!(out, "'{lt} mut ")?,
+                    PtrKind::Exclusive(Some(lt)) => write!(out, "{lt} mut ")?,
                     PtrKind::RawConst => out.write_str("raw const ")?,
                     PtrKind::RawMut => out.write_str("raw mut ")?,
                 }
@@ -900,21 +922,21 @@ impl PrintAst for Statement {
             Statement::Break(label) => {
                 write!(out, "{indent}break")?;
                 if let Some(label) = label {
-                    write!(out, " '{label}")?;
+                    write!(out, " {label}")?;
                 }
                 writeln!(out, ";")
             }
             Statement::Block(label, block) => {
                 write!(out, "{indent}")?;
                 if let Some(label) = label {
-                    write!(out, "'{label}: ")?;
+                    write!(out, "{label}: ")?;
                 }
                 block.write(out, ctx)?;
                 // `Block` doesn't have trailing newline
                 out.write_str("\n")
             }
             Statement::Loop(label, block) => {
-                write!(out, "{indent}'{label}: loop ")?;
+                write!(out, "{indent}{label}: loop ")?;
                 block.write(out, ctx)?;
                 // `Block` doesn't have trailing newline
                 out.write_str("\n")
@@ -1090,9 +1112,9 @@ impl PrintAst for FunctionItem {
         }
         match self_param {
             Some(PtrKind::Shared(None)) => out.write_str("&self")?,
-            Some(PtrKind::Shared(Some(lt))) => write!(out, "&'{lt} self")?,
+            Some(PtrKind::Shared(Some(lt))) => write!(out, "&{lt} self")?,
             Some(PtrKind::Exclusive(None)) => out.write_str("&mut self")?,
-            Some(PtrKind::Exclusive(Some(lt))) => write!(out, "&'{lt} mut self")?,
+            Some(PtrKind::Exclusive(Some(lt))) => write!(out, "&{lt} mut self")?,
             Some(PtrKind::RawConst | PtrKind::RawMut) => {
                 unimplemented!("raw pointers cannot be receivers")
             }
