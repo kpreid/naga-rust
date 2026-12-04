@@ -150,9 +150,9 @@ impl GlobalTranslation {
                     if access.contains(naga::StorageAccess::STORE)
                         && !access.contains(naga::StorageAccess::ATOMIC)
                     {
-                        ra::PtrKind::Exclusive(Some("g"))
+                        ra::PtrKind::Exclusive(Some(ra::Label::GLOBALS))
                     } else {
-                        ra::PtrKind::Shared(Some("g"))
+                        ra::PtrKind::Shared(Some(ra::Label::GLOBALS))
                     },
                 ),
                 Indirection::Ref,

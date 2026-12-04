@@ -122,7 +122,7 @@ impl Translator {
             .filter(module)
             .any(|(_, _, translation)| translation.requires_resource_struct_lifetime);
         let resource_lifetime_generics = if any_resource_requires_lifetime {
-            ra::Generics::LtG
+            ra::Generics::Lt(ra::Label::GLOBALS)
         } else {
             ra::Generics::None
         };
@@ -160,7 +160,7 @@ impl Translator {
 
         let ref_to_resources_ty = self.config.resource_struct.as_ref().map(|name| {
             ra::Type::Ptr(
-                ra::PtrKind::Shared(Some("g")),
+                ra::PtrKind::Shared(Some(ra::Label::GLOBALS)),
                 Box::new(ra::Type::User(name.clone(), resource_lifetime_generics)),
             )
         });
@@ -168,7 +168,7 @@ impl Translator {
         // If we are using global variables, write the `struct` that contains them.
         let global_lifetime_generics =
             if self.config.global_struct.is_some() && self.config.resource_struct.is_some() {
-                ra::Generics::LtG
+                ra::Generics::Lt(ra::Label::GLOBALS)
             } else {
                 // We use the resource struct like it was the global struct if we have only the
                 // former, so the `impl` must use those generics.
@@ -880,7 +880,7 @@ impl Translator {
                 let mut rust_loop_body = Vec::with_capacity(3);
 
                 rust_loop_body.push(ra::Statement::Block(
-                    Some("naga_continue"),
+                    Some(ra::Label::CONTINUE),
                     self.translate_block(module, body, func_ctx)?,
                 ));
 
@@ -895,18 +895,18 @@ impl Translator {
                             ra::RtItem::ScalarIntoBranchCondition,
                             [self.translate_expr(break_if, expr_ctx)?],
                         )),
-                        ra::Block(vec![ra::Statement::Break(Some("naga_break"))], None),
+                        ra::Block(vec![ra::Statement::Break(Some(ra::Label::BREAK))], None),
                         ra::Block(vec![], None),
                     ));
                 }
 
                 vec![ra::Statement::Loop(
-                    "naga_break",
+                    ra::Label::BREAK,
                     ra::Block(rust_loop_body, None),
                 )]
             }
-            Statement::Break => vec![ra::Statement::Break(Some("naga_break"))],
-            Statement::Continue => vec![ra::Statement::Break(Some("naga_continue"))],
+            Statement::Break => vec![ra::Statement::Break(Some(ra::Label::BREAK))],
+            Statement::Continue => vec![ra::Statement::Break(Some(ra::Label::CONTINUE))],
 
             Statement::ControlBarrier(_) | Statement::MemoryBarrier(_) => {
                 vec![self.unimplemented_stmt("barriers")?]
@@ -1735,7 +1735,7 @@ impl Translator {
                     multisampled,
                     arrayed,
                     storage_type: Box::new(ra::Type::Ptr(
-                        ra::PtrKind::Shared(Some("g")),
+                        ra::PtrKind::Shared(Some(ra::Label::GLOBALS)),
                         // TODO: we want to support fully statically dispatched texture access,
                         // but that will require more work to either:
                         //
