@@ -41,7 +41,6 @@ mod conv;
 mod logic;
 mod ra;
 mod translator;
-mod util;
 
 pub use config::{Condition, Config, Effect, Inline, Rule};
 pub use translator::Translator;

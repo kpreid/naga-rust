@@ -13,7 +13,7 @@
 use alloc::borrow::Cow;
 use alloc::boxed::Box;
 use alloc::format;
-use alloc::string::String;
+use alloc::string::{String, ToString};
 use alloc::vec;
 use alloc::vec::Vec;
 use core::fmt;
@@ -22,6 +22,47 @@ use naga::VectorSize;
 use naga::back::{self, INDENT};
 
 // -------------------------------------------------------------------------------------------------
+
+/// A Rust identifier.
+///
+/// Currently, this being syntactically valid is not enforced, but it may be in the future.
+///
+/// Note: If we decide to make this type public, [`crate::Config`]’s builder methods should be
+/// adjusted to accept it instead of [`String`].
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Ident(Cow<'static, str>);
+
+/// Flexible constructor for run-time [`Ident`].
+///
+/// Do not use this with string literals, as it will perform an unnecessary copy.
+pub(crate) fn ident<'a>(string: impl Into<Cow<'a, str>>) -> Ident {
+    Ident(Cow::Owned(string.into().into_owned()))
+}
+
+impl Ident {
+    /// Field name used for the resource struct in the global struct.
+    pub const RESOURCES: Self = Self(Cow::Borrowed("resources"));
+
+    pub const NEW: Self = Self(Cow::Borrowed("new"));
+    pub const DEFAULT: Self = Self(Cow::Borrowed("default"));
+
+    /// Generate a name for the handle, which starts with `_`.
+    pub(crate) fn gensym(handle: naga::Handle<naga::Expression>) -> Self {
+        // TODO: When MSRV ≥ 1.93, replace this wrapper with fmt::from_fn()
+        pub(crate) struct Gensym(pub naga::Handle<naga::Expression>);
+        impl fmt::Display for Gensym {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                self.0.write_prefixed(f, "_e")
+            }
+        }
+
+        Self(Cow::Owned(Gensym(handle).to_string()))
+    }
+
+    pub(crate) fn starts_with(&self, prefix: &str) -> bool {
+        self.0.starts_with(prefix)
+    }
+}
 
 /// A lifetime name or block label.
 ///
@@ -84,7 +125,7 @@ pub(crate) enum Type {
     /// Rust pointer type (reference or raw).
     Ptr(PtrKind, Box<Type>),
     /// Nominal type that is declared in the shader code (usually a `struct`).
-    User(String, Generics),
+    User(Ident, Generics),
     /// `impl Into<T>`.
     ImplInto(Box<Type>),
 }
@@ -97,7 +138,7 @@ pub(crate) enum Trait {
     Debug,
     Default,
     PartialEq,
-    /// User-provided path.
+    /// User-provided path (not necessarily a single identifier).
     User(String),
 }
 
@@ -212,7 +253,7 @@ pub(crate) enum Expr {
     LitBool(bool),
 
     /// Variable, constant, function name, etc defined by the shader.
-    Ident(String),
+    Ident(Ident),
 
     /// The `self` token, which is not technically an identifier.
     Self_,
@@ -237,7 +278,7 @@ pub(crate) enum Expr {
     /// `a.0`
     TupleField(Box<Expr>, u32),
     /// `a.field_name`
-    NamedField(Box<Expr>, String),
+    NamedField(Box<Expr>, Ident),
 
     /// `(&(|mut |raw mut |raw const) expr)`
     Borrow(PtrKind, Box<Expr>),
@@ -257,7 +298,7 @@ pub(crate) enum Expr {
     As(Box<Expr>, Type),
 
     Array(Vec<Expr>),
-    Struct(Type, Vec<(String, Expr)>),
+    Struct(Type, Vec<(Ident, Expr)>),
 
     /// A macro call like `format!` or `panic!`: `a!("b")`
     FormatLikeMacro {
@@ -283,10 +324,7 @@ impl Expr {
         if is_method {
             Expr::Method(Box::new(Expr::Self_), name, Vec::from_iter(args))
         } else {
-            Expr::Call(
-                Box::new(Expr::Ident(name.into_owned())),
-                Vec::from_iter(args),
-            )
+            Expr::Call(Box::new(Expr::Ident(ident(name))), Vec::from_iter(args))
         }
     }
 }
@@ -298,8 +336,8 @@ pub(crate) enum Pattern {
     /// `_` pattern
     Wildcard,
     /// Variable name pattern, e.g. `x`
-    Binding(String),
-    BindingMut(String),
+    Binding(Ident),
+    BindingMut(Ident),
 }
 
 /// An item in the value namespace (function, constant, type constructor) from the runtime crate.
@@ -421,7 +459,7 @@ pub(crate) struct FunctionItem {
     pub attributes: Vec<Attribute>,
     pub visibility: Visibility,
     pub const_: bool,
-    pub name: String,
+    pub name: Ident,
     pub self_param: Option<PtrKind>,
     /// Excludes `self` parameter, if any.
     pub parameters: Vec<(Pattern, Type)>,
@@ -433,7 +471,7 @@ pub(crate) struct FunctionItem {
 pub(crate) struct ConstItem {
     pub attributes: Vec<Attribute>,
     pub visibility: Visibility,
-    pub name: String,
+    pub name: Ident,
     pub ty: Type,
     pub value: Expr,
 }
@@ -442,7 +480,7 @@ pub(crate) struct ConstItem {
 pub(crate) struct StructItem {
     pub attributes: Vec<Attribute>,
     pub visibility: Visibility,
-    pub name: String,
+    pub name: Ident,
     pub generics: Generics,
     pub fields: Vec<Field>,
 }
@@ -451,7 +489,7 @@ pub(crate) struct StructItem {
 pub(crate) struct Field {
     pub attributes: Vec<Attribute>,
     pub visibility: Visibility,
-    pub name: String,
+    pub name: Ident,
     pub ty: Type,
 }
 
@@ -477,6 +515,13 @@ impl PrintCtx<'_> {
 /// Types that don’t implement this trait implement [`fmt::Display`] instead.
 pub(crate) trait PrintAst {
     fn write(&self, out: &mut dyn fmt::Write, ctx: PrintCtx<'_>) -> fmt::Result;
+}
+
+impl fmt::Display for Ident {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self(name) = self;
+        f.pad(name)
+    }
 }
 
 impl fmt::Display for Label {
@@ -659,7 +704,7 @@ impl PrintAst for Expr {
             Expr::LitUsize(value) => write!(out, "{value}usize"),
             Expr::LitBool(value) => write!(out, "{value}"),
 
-            Expr::Ident(name) => out.write_str(name),
+            Expr::Ident(ident) => write!(out, "{ident}"),
             Expr::Self_ => out.write_str("self"),
 
             Expr::QualifiedPath(ty, assoc_item) => {
@@ -815,7 +860,7 @@ impl PrintAst for Pattern {
             Pattern::LitI32(value) => write!(out, "{value}i32"),
             Pattern::LitU32(value) => write!(out, "{value}u32"),
             Pattern::Wildcard => out.write_str("_"),
-            Pattern::Binding(name) => out.write_str(name),
+            Pattern::Binding(name) => write!(out, "{name}"),
             Pattern::BindingMut(name) => write!(out, "mut {name}"),
         }
     }

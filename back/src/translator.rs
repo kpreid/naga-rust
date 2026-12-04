@@ -6,7 +6,6 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use arrayvec::ArrayVec;
-
 use naga::{
     Expression, Handle, Module, TypeInner, back,
     proc::{self, NameKey},
@@ -18,7 +17,6 @@ use crate::config::{RuleInput, WriterFlags};
 use crate::conv::{self, BinOpClassified};
 use crate::logic::{GlobalLocation, GlobalTranslation, Indirection, TypeTranslation};
 use crate::ra;
-use crate::util::Gensym;
 use crate::{Config, Error};
 
 // -------------------------------------------------------------------------------------------------
@@ -37,9 +35,10 @@ const FN_INTERNAL_TYPES_PREFIX: &str = "v_";
 #[allow(missing_debug_implementations, reason = "TODO")]
 pub struct Translator {
     config: Config,
+    /// Ideally this map would contain [`Ident`], but [`proc::Namer`] doesn't work that way.
     names: naga::FastHashMap<NameKey, String>,
     namer: proc::Namer,
-    named_expressions: naga::FastIndexMap<Handle<Expression>, String>,
+    named_expressions: naga::FastIndexMap<Handle<Expression>, ra::Ident>,
 }
 
 impl Translator {
@@ -74,10 +73,10 @@ impl Translator {
         // TODO: We actually want to say “treat this as reserved but do not rename it”,
         // but Namer doesn’t have that option
         if let Some(g) = &config.global_struct {
-            namer.call(g);
+            namer.call(&g.to_string());
         }
         if let Some(r) = &config.resource_struct {
-            namer.call(r);
+            namer.call(&r.to_string());
         }
         named_expressions.clear();
     }
@@ -106,7 +105,12 @@ impl Translator {
         // Translate all structs
         for (handle, ty) in module.types.iter() {
             if let TypeInner::Struct { ref members, .. } = ty.inner {
-                top_level_items.extend(self.translate_struct_definition(module, handle, members)?);
+                top_level_items.extend(self.translate_struct_definition(
+                    module,
+                    handle,
+                    ty.name.as_deref(),
+                    members,
+                )?);
             }
         }
 
@@ -182,7 +186,7 @@ impl Translator {
                     global_struct_fields.push(ra::Field {
                         attributes: vec![],
                         visibility,
-                        name: "resources".into(),
+                        name: ra::Ident::RESOURCES,
                         ty: ref_to_resources_ty.clone(),
                     });
                 }
@@ -208,12 +212,12 @@ impl Translator {
                     attributes: vec![],
                     visibility,
                     const_: true,
-                    name: "new".into(),
+                    name: ra::Ident::NEW,
                     // Define new() function with parameter list depending on whether the resource
                     // struct is needed.
                     parameters: if let Some(ref_to_resources_ty) = ref_to_resources_ty {
                         vec![(
-                            ra::Pattern::Binding("resources".into()),
+                            ra::Pattern::Binding(ra::Ident::RESOURCES),
                             ref_to_resources_ty,
                         )]
                     } else {
@@ -225,11 +229,14 @@ impl Translator {
                         let mut fields = Vec::new();
                         if self.config.resource_struct.is_some() {
                             // Note that we reserve the name “resources” using the keyword set.
-                            fields.push(("resources".into(), ra::Expr::Ident("resources".into())));
+                            fields.push((
+                                ra::Ident::RESOURCES,
+                                ra::Expr::Ident(ra::Ident::RESOURCES),
+                            ));
                         }
                         for (handle, global, _) in GlobalLocation::Variable.filter(module) {
                             fields.push((
-                                self.names[&NameKey::GlobalVariable(handle)].clone(),
+                                self.name(&NameKey::GlobalVariable(handle)),
                                 self.global_variable_as_field_initializer_expr(
                                     module, info, global,
                                 )?,
@@ -257,7 +264,7 @@ impl Translator {
                             attributes: Vec::new(),
                             visibility: ra::Visibility::Private, // actually implicit-public
                             const_: false,
-                            name: "default".into(),
+                            name: ra::Ident::DEFAULT,
                             self_param: None,
                             parameters: vec![],
                             return_type: ra::Type::Self_,
@@ -328,7 +335,7 @@ impl Translator {
                 top_level_items.push(ra::Item::Impl(
                     global_lifetime_generics,
                     None,
-                    ra::Type::User(name.to_string(), global_lifetime_generics),
+                    ra::Type::User(name.clone(), global_lifetime_generics),
                     maybe_impl_items,
                 ))
             } else {
@@ -421,7 +428,7 @@ impl Translator {
         } else {
             FN_INTERNAL_TYPES_PREFIX
         };
-        let rust_func_name = format!("{name_prefix}{shader_func_name}");
+        let rust_func_name = ra::ident(format!("{name_prefix}{shader_func_name}"));
         let visibility = if is_public_shim {
             self.visibility()
         } else {
@@ -451,7 +458,8 @@ impl Translator {
         let mut rust_params: Vec<(ra::Pattern, ra::Type)> =
             Vec::with_capacity(func.arguments.len());
         for (index, arg) in func.arguments.iter().enumerate() {
-            let argument_name = &self.names[&func_ctx.argument_key(index.try_into().unwrap())];
+            let argument_name =
+                ra::ident(&self.names[&func_ctx.argument_key(index.try_into().unwrap())]);
 
             // TODO: When `TypeTranslation` actually does things, this and the return value
             // processing will need to be tweaked.
@@ -483,7 +491,8 @@ impl Translator {
 
             let mut call_args = Vec::new();
             for (index, arg) in func.arguments.iter().enumerate() {
-                let argument_name = &self.names[&func_ctx.argument_key(index.try_into().unwrap())];
+                let argument_name =
+                    ra::ident(&self.names[&func_ctx.argument_key(index.try_into().unwrap())]);
                 let argument_expr = if use_into_for_arg(arg) {
                     ra::Expr::call_rt(ra::RtItem::IntoFn, [ra::Expr::Ident(argument_name.clone())])
                 } else {
@@ -508,7 +517,7 @@ impl Translator {
 
             // Define function local variables
             for (handle, local) in func.local_variables.iter() {
-                let local_name = self.names[&func_ctx.name_key(handle)].clone();
+                let local_name = ra::ident(&self.names[&func_ctx.name_key(handle)]);
                 let init_expression = if let Some(init) = local.init {
                     Some(self.translate_expr(
                         init,
@@ -565,12 +574,13 @@ impl Translator {
         &self,
         module: &Module,
         struct_handle: Handle<naga::Type>,
+        original_name: Option<&str>,
         members: &[naga::StructMember],
     ) -> Result<Vec<ra::Item>, Error> {
         // TODO: we will need to do custom dummy fields to ensure that vec3s have correct alignment.
         let visibility = self.visibility();
-        let name = &self.names[&NameKey::Type(struct_handle)];
-        let self_ty = ra::Type::User(name.clone(), ra::Generics::None);
+        let translated_name = self.name(&NameKey::Type(struct_handle));
+        let self_ty = ra::Type::User(translated_name.clone(), ra::Generics::None);
 
         let mut derives: Cow<'static, [ra::Trait]> = Cow::Borrowed(&[
             ra::Trait::Clone,
@@ -580,7 +590,7 @@ impl Translator {
         ]);
         for effect in self.config.apply_rules(&RuleInput {
             function: None,
-            r#struct: Some(name),
+            r#struct: original_name,
         }) {
             if let Effect::Derive(name) = effect {
                 derives.to_mut().push(ra::Trait::User(name.clone()));
@@ -602,7 +612,7 @@ impl Translator {
                     dc.struct_members.get(&(struct_handle, field_index))
                 })),
                 visibility,
-                name: member_name.to_string(),
+                name: member_name,
                 ty: self.type_ast(module, member.ty, TypeTranslation::RustScalar)?,
             });
 
@@ -617,7 +627,7 @@ impl Translator {
         let mut items = vec![ra::Item::Struct(ra::StructItem {
             attributes: struct_attributes,
             visibility,
-            name: name.clone(),
+            name: translated_name.clone(),
             generics: ra::Generics::None,
             fields,
         })];
@@ -628,7 +638,7 @@ impl Translator {
             let mut constructor_fields = Vec::new();
             for (member_name, member) in self.iter_struct_members(struct_handle, members) {
                 constructor_parameters.push((
-                    ra::Pattern::Binding(member_name.to_string()),
+                    ra::Pattern::Binding(member_name.clone()),
                     ra::Type::ImplInto(Box::new(self.type_ast(
                         module,
                         member.ty,
@@ -636,11 +646,8 @@ impl Translator {
                     )?)),
                 ));
                 constructor_fields.push((
-                    member_name.to_string(),
-                    ra::Expr::call_rt(
-                        ra::RtItem::IntoFn,
-                        [ra::Expr::Ident(member_name.to_string())],
-                    ),
+                    member_name.clone(),
+                    ra::Expr::call_rt(ra::RtItem::IntoFn, [ra::Expr::Ident(member_name)]),
                 ));
             }
 
@@ -648,7 +655,7 @@ impl Translator {
                 attributes: vec![],
                 visibility,
                 const_: false,
-                name: "new".into(),
+                name: ra::Ident::NEW,
                 self_param: None,
                 parameters: constructor_parameters,
                 return_type: ra::Type::Self_,
@@ -666,14 +673,15 @@ impl Translator {
         Ok(items)
     }
 
-    fn iter_struct_members<'mem, 'name>(
-        &'name self,
+    fn iter_struct_members<'mem>(
+        &self,
         struct_handle: Handle<naga::Type>,
         members: &'mem [naga::StructMember],
-    ) -> impl Iterator<Item = (&'name str, &'mem naga::StructMember)> {
+    ) -> impl Iterator<Item = (ra::Ident, &'mem naga::StructMember)> {
         members.iter().enumerate().map(move |(index, member)| {
-            let name =
-                &*self.names[&NameKey::StructMember(struct_handle, index.try_into().unwrap())];
+            let name = ra::ident(
+                &*self.names[&NameKey::StructMember(struct_handle, index.try_into().unwrap())],
+            );
             (name, member)
         })
     }
@@ -725,7 +733,7 @@ impl Translator {
                     // TODO: this naming logic originated as a copy from the WGSL backend and it is
                     // unclear what the rationale is (original comments were unclear).
                     let expr_name = if let Some(name) = func_ctx.named_expressions.get(&handle) {
-                        Some(self.namer.call(name))
+                        Some(ra::ident(self.namer.call(name)))
                     } else {
                         let expr = &func_ctx.expressions[handle];
                         let min_ref_count = expr.bake_ref_count();
@@ -737,7 +745,7 @@ impl Translator {
                                 | Expression::ImageSample { .. }
                         );
                         if min_ref_count <= expr_info.ref_count || required_baking_expr {
-                            Some(Gensym(handle).to_string())
+                            Some(ra::Ident::gensym(handle))
                         } else {
                             None
                         }
@@ -801,7 +809,7 @@ impl Translator {
 
                 // If the result is used, give it a name (`let _e10 = `).
                 if let Some(result_expr) = result {
-                    let name = Gensym(result_expr).to_string();
+                    let name = ra::Ident::gensym(result_expr);
                     self.named_expressions.insert(result_expr, name.clone());
                     vec![self.let_ast(module, result_expr, func_ctx, name, translated_call_expr)?]
                 } else {
@@ -999,7 +1007,7 @@ impl Translator {
         module: &Module,
         handle: Handle<Expression>,
         func_ctx: &back::FunctionCtx<'_>,
-        name: String,
+        name: ra::Ident,
         expr: ra::Expr,
     ) -> Result<ra::Statement, Error> {
         let rust_ty = if self.config.flags.contains(WriterFlags::EXPLICIT_TYPES) {
@@ -1145,7 +1153,7 @@ impl Translator {
             Expression::Constant(handle) => {
                 let constant = &module.constants[handle];
                 if constant.name.is_some() {
-                    ra::Expr::Ident(self.names[&NameKey::Constant(handle)].clone())
+                    ra::Expr::Ident(self.name(&NameKey::Constant(handle)))
                 } else {
                     self.translate_expr(constant.init, expr_ctx)?
                 }
@@ -1164,8 +1172,7 @@ impl Translator {
             Expression::Override(_) => unreachable!(),
             Expression::FunctionArgument(pos) => {
                 let name_key = expr_ctx.expect_func_ctx().argument_key(pos);
-                let name = &self.names[&name_key];
-                ra::Expr::Ident(name.clone())
+                ra::Expr::Ident(self.name(&name_key))
             }
             Expression::Binary { op, left, right } => match BinOpClassified::from(op) {
                 BinOpClassified::Vectorizable(_) => ra::Expr::BinOp(
@@ -1272,7 +1279,7 @@ impl Translator {
                                 expr_ctx,
                                 indirection,
                             )?),
-                            self.names[&NameKey::StructMember(ty, index)].clone(),
+                            self.name(&NameKey::StructMember(ty, index)),
                         )
                     }
                     ref other => unreachable!("cannot index into a {other:?}"),
@@ -1428,7 +1435,7 @@ impl Translator {
 
                 ra::Expr::NamedField(
                     Box::new(self.config.global_field_access_expr(module, global)),
-                    self.names[&NameKey::GlobalVariable(handle)].clone(),
+                    self.name(&NameKey::GlobalVariable(handle)),
                 )
             }
 
@@ -1477,7 +1484,7 @@ impl Translator {
                 // which means the caller must reference it if desired.
                 indirection = Indirection::Place;
 
-                ra::Expr::Ident(self.names[&expr_ctx.expect_func_ctx().name_key(handle)].clone())
+                ra::Expr::Ident(self.name(&expr_ctx.expect_func_ctx().name_key(handle)))
             }
             Expression::ArrayLength(expr) => ra::Expr::call_rt(
                 ra::RtItem::ArrayLengthFn,
@@ -1673,7 +1680,7 @@ impl Translator {
     ) -> Result<ra::Type, Error> {
         match module.types[type_handle].inner {
             TypeInner::Struct { .. } => Ok(ra::Type::User(
-                self.names[&NameKey::Type(type_handle)].clone(),
+                self.name(&NameKey::Type(type_handle)),
                 ra::Generics::None,
             )),
             ref other => self.type_ast_inner(module, other, type_translation),
@@ -1839,7 +1846,7 @@ impl Translator {
         Ok(ra::Field {
             attributes,
             visibility: self.visibility(),
-            name: self.names[&NameKey::GlobalVariable(handle)].clone(),
+            name: self.name(&NameKey::GlobalVariable(handle)),
             ty,
         })
     }
@@ -1870,7 +1877,7 @@ impl Translator {
         info: &ModuleInfo,
         handle: Handle<naga::Constant>,
     ) -> Result<ra::ConstItem, Error> {
-        let name = self.names[&NameKey::Constant(handle)].clone();
+        let name = self.name(&NameKey::Constant(handle));
         let visibility = self.visibility();
         let ty = self.type_ast(
             module,
@@ -1935,6 +1942,10 @@ impl Translator {
         } else {
             ra::Visibility::Private
         }
+    }
+
+    fn name(&self, key: &NameKey) -> ra::Ident {
+        ra::ident(&self.names[key])
     }
 
     /// Extract the doc comments for a module element, with leading "/// " stripped because Naga doesn’t,

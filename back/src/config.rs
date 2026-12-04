@@ -17,8 +17,8 @@ use crate::ra;
 pub struct Config {
     pub(crate) flags: WriterFlags,
     pub(crate) runtime_path: Cow<'static, str>,
-    pub(crate) global_struct: Option<String>,
-    pub(crate) resource_struct: Option<String>,
+    pub(crate) global_struct: Option<ra::Ident>,
+    pub(crate) resource_struct: Option<ra::Ident>,
     #[allow(dead_code, reason = "reminding ourselves of the future")]
     pub(crate) edition: Edition,
     pub(crate) rules: Vec<Rule>,
@@ -163,7 +163,7 @@ impl Config {
     /// [address spaces]: https://www.w3.org/TR/WGSL/#address-space
     #[must_use]
     pub fn global_struct(mut self, name: impl Into<String>) -> Self {
-        self.global_struct = Some(name.into());
+        self.global_struct = Some(ra::ident(name.into()));
         self
     }
 
@@ -177,7 +177,7 @@ impl Config {
     /// [address spaces]: https://www.w3.org/TR/WGSL/#address-space
     #[must_use]
     pub fn resource_struct(mut self, name: impl Into<String>) -> Self {
-        self.resource_struct = Some(name.into());
+        self.resource_struct = Some(ra::ident(name.into()));
         self
     }
 
@@ -201,10 +201,10 @@ impl Config {
     }
 
     /// Returns what the self type of our `impl` block is, if we have one.
-    pub(crate) fn impl_type(&self) -> Option<&str> {
+    pub(crate) fn impl_type(&self) -> Option<&ra::Ident> {
         match self.global_struct {
             Some(ref name) => Some(name),
-            None => self.resource_struct.as_deref(),
+            None => self.resource_struct.as_ref(),
         }
     }
 
@@ -222,7 +222,7 @@ impl Config {
             // If we have both resource struct and global struct, the resource struct is
             // nested inside the global struct.
             (GlobalLocation::Resource, Some(_)) => {
-                ra::Expr::NamedField(Box::new(ra::Expr::Self_), "resources".into())
+                ra::Expr::NamedField(Box::new(ra::Expr::Self_), ra::Ident::RESOURCES)
             }
             (GlobalLocation::Resource, None) | (GlobalLocation::Variable, _) => ra::Expr::Self_,
         }
