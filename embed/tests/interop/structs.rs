@@ -23,6 +23,7 @@ fn declare_and_modify_struct() {
 
     let mut s = StructTest { a: 1, b: 2.0 };
     modify_struct(&mut s);
+    // TODO: When MSRV ≥ 1.96, use `std::assert_matches!`
     assert!(matches!(s, StructTest { a: 2, b: 3.0 }));
 }
 
