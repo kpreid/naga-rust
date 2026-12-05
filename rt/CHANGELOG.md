@@ -1,6 +1,6 @@
 # Changelog for `naga-rust-rt`
 
-## 0.4.1 (Unreleased)
+## 0.4.1 (2026-12-05)
 
 ### Added
 
