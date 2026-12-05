@@ -92,6 +92,20 @@ fn expect_error(config: Config, wgsl_source_text: &str) -> naga_rust_back::Error
     }
 }
 
+// TODO: When MSRV ≥ 1.96, use `std::assert_matches!` instead of this definition.
+macro_rules! assert_matches {
+    ($scrutinee:expr, $($pattern_and_guard:tt)*) => {
+        match $scrutinee {
+            $($pattern_and_guard)* => {}
+            unmatched => panic!(
+                "did not match {unmatched:?} against {pattern}",
+                pattern = stringify!($($pattern_and_guard)*),
+            )
+        }
+    }
+}
+pub(crate) use assert_matches;
+
 // -------------------------------------------------------------------------------------------------
 
 /// Formatting wrapper which prints an [`Error`] together with its `source()` chain.
