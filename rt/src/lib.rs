@@ -38,6 +38,44 @@ pub use core::{
 
 // -------------------------------------------------------------------------------------------------
 
+// Ideally we'd extract this from CARGO_PKG_VERSION_*, but those are strings, not numbers,
+// and we’d need a custom proc-macro or build script to do it.
+// Tests will detect if these are wrong.
+const OUR_MAJOR: u32 = 0;
+const OUR_MINOR: u32 = 5;
+const OUR_PATCH: u32 = 0;
+
+/// Asserts that the version of this library satisfies the given minimum version requirement.
+///
+/// This function is needed because code using it is generated separately by the `naga-rust-back`
+/// library at build time, and there is no way for `naga-rust-back` to ensure that the versions
+/// are compatible without adding complications that would also hurt build performance.
+///
+/// This function should always be called from a `const` context.
+pub const fn assert_naga_rust_rt_version([req_major, req_minor, req_patch]: [u32; 3]) {
+    #[allow(clippy::absurd_extreme_comparisons)]
+    let ok = req_major == OUR_MAJOR
+        && if OUR_MAJOR > 0 {
+            req_minor < OUR_MINOR || (req_minor == OUR_MINOR && req_patch <= OUR_PATCH)
+        } else {
+            // Once OUR_MAJOR is above 0, we can discard this branch.
+            req_minor == OUR_MINOR && req_patch <= OUR_PATCH
+        };
+    if !ok {
+        panic!("incompatible naga-rust-rt version");
+
+        // Can't produce a nicer error in const :(
+        // panic!(
+        //     "{name} version {OUR_MAJOR}.{OUR_MINOR}.{OUR_PATCH} \
+        //     is incompatible with version requirement \
+        //     {req_major}.{req_minor}.{req_patch}",
+        //     name = env!("CARGO_PKG_NAME")
+        // );
+    }
+}
+
+// -------------------------------------------------------------------------------------------------
+
 /// Equivalent to [`Into::into()`].
 ///
 /// This function is provided for the use of the generated code in order to avoid the risk of
