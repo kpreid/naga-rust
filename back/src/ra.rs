@@ -23,7 +23,7 @@ use naga::back::{self, INDENT};
 
 // -------------------------------------------------------------------------------------------------
 
-/// A Rust identifier.
+/// A Rust identifier (or the `_` token).
 ///
 /// Currently, this being syntactically valid is not enforced, but it may be in the future.
 ///
@@ -46,6 +46,7 @@ impl Ident {
     pub const NEW: Self = Self(Cow::Borrowed("new"));
     pub const DEFAULT: Self = Self(Cow::Borrowed("default"));
     pub const ZERO_CONST: Self = Self(Cow::Borrowed("ZERO"));
+    pub const UNDERSCORE: Self = Self(Cow::Borrowed("_"));
 
     /// Generate a name for the handle, which starts with `_`.
     pub(crate) fn gensym(handle: naga::Handle<naga::Expression>) -> Self {
@@ -363,6 +364,7 @@ pub(crate) enum Pattern {
 
 /// An item in the value namespace (function, constant, type constructor) from the runtime crate.
 pub(crate) enum RtItem {
+    AssertRtVersion,
     Scalar,
     ScalarIntoArrayIndex,
     ScalarIntoBranchCondition,
@@ -932,6 +934,7 @@ impl fmt::Display for RtItem {
     /// Formats as a path relative to the runtime crate root.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.pad(match *self {
+            RtItem::AssertRtVersion => "assert_naga_rust_rt_version",
             RtItem::Scalar => "Scalar",
             RtItem::ScalarIntoArrayIndex => "Scalar::into_array_index",
             RtItem::ScalarIntoBranchCondition => "Scalar::into_branch_condition",

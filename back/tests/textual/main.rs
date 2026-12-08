@@ -50,17 +50,29 @@ fn parse_and_validate_wgsl(
     Ok((module, module_info))
 }
 
-/// Translate a module, panicking on error.
+/// Translate a module, panicking on error and stripping out the version check.
 fn translate(config: Config, wgsl_source_text: &str) -> String {
     fn inner(config: Config, wgsl_source_text: &str) -> Result<String, Box<dyn ErrorTrait>> {
         let (module, module_info) = parse_and_validate_wgsl(wgsl_source_text)?;
         Ok(naga_rust_back::write_string(&module, &module_info, config)?)
     }
 
-    match inner(config, wgsl_source_text) {
+    let translated_source = match inner(config, wgsl_source_text) {
         Ok(translated_source) => translated_source,
         Err(e) => panic!("{}", ErrorChain(&*e)),
-    }
+    };
+
+    // Remove the version check, because we don’t want it to be repeated in every textual test.
+    let version_assertion = format!(
+        "const _: () = ::naga_rust_rt::assert_naga_rust_rt_version([{major}u32, {minor}u32, {patch}u32]);\n",
+        major = naga_rust_back::RUNTIME_VERSION_COMPONENTS[0],
+        minor = naga_rust_back::RUNTIME_VERSION_COMPONENTS[1],
+        patch = naga_rust_back::RUNTIME_VERSION_COMPONENTS[2],
+    );
+    translated_source
+        .strip_prefix(&version_assertion)
+        .expect("Rust source should start with a version assertion")
+        .to_owned()
 }
 
 /// Translate a function body, panicking on error or if there is more than one function.

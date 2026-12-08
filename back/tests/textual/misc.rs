@@ -365,11 +365,28 @@ fn debug_formatting_of_ast() {
 
     assert_eq!(
         format!("{rust:?}"),
-        indoc::indoc! {"\
-            Rust(
-                #[allow(non_upper_case_globals)]
-                const X: ::naga_rust_rt::Scalar<i32> = ::naga_rust_rt::Scalar(1i32);
-            )\
-        "}
+        format!(
+            indoc::indoc! {"\
+                Rust(
+                    const _: () = ::naga_rust_rt::assert_naga_rust_rt_version([{major}u32, {minor}u32, {patch}u32]);
+                    #[allow(non_upper_case_globals)]
+                    const X: ::naga_rust_rt::Scalar<i32> = ::naga_rust_rt::Scalar(1i32);
+                )\
+            "},
+            major = naga_rust_back::RUNTIME_VERSION_COMPONENTS[0],
+            minor = naga_rust_back::RUNTIME_VERSION_COMPONENTS[1],
+            patch = naga_rust_back::RUNTIME_VERSION_COMPONENTS[2],
+        )
     );
+}
+
+#[test]
+fn version_constants() {
+    let formatted_components = format!(
+        "{major}.{minor}.{patch}",
+        major = naga_rust_back::RUNTIME_VERSION_COMPONENTS[0],
+        minor = naga_rust_back::RUNTIME_VERSION_COMPONENTS[1],
+        patch = naga_rust_back::RUNTIME_VERSION_COMPONENTS[2],
+    );
+    assert_eq!(formatted_components, naga_rust_back::RUNTIME_VERSION_STRING);
 }

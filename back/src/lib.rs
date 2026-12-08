@@ -94,13 +94,32 @@ impl fmt::Debug for Rust {
 
 // -------------------------------------------------------------------------------------------------
 
-/// The [`Capabilities`] supported by our Rust runtime library.
+/// The [`Capabilities`] supported by this backend.
 ///
 /// Pass this to [`naga::valid::Validator`] when validating a module that is to be translated to
 /// Rust.
 // TODO: There are probably some additional capabilities which should be enabled here
 // either because we can support them or they don’t affect us.
 pub const CAPABILITIES: Capabilities = Capabilities::FLOAT64.union(Capabilities::DEBUG_PRINTF);
+
+macro_rules! runtime_version_consts {
+    ($major:literal, $minor:literal, $patch:literal) => {
+        /// The semver version of the `naga-rust-rt` library which must be available to the
+        /// translated code, in the format `[major, minor, patch]`.
+        ///
+        /// To get the standard dotted string format, use [`RUNTIME_VERSION_STRING`] instead.
+        pub const RUNTIME_VERSION_COMPONENTS: [u32; 3] = [$major, $minor, $patch];
+
+        /// The semver version of the `naga-rust-rt` library which must be available to the
+        /// translated code, as a string.
+        ///
+        /// To get the components as numbers, use [`RUNTIME_VERSION_COMPONENTS`] instead.
+        pub const RUNTIME_VERSION_STRING: &str = concat!($major, ".", $minor, ".", $patch);
+    };
+}
+runtime_version_consts!(0, 5, 0);
+
+// -------------------------------------------------------------------------------------------------
 
 /// Errors indicating that a shader cannot be translated to Rust by [`Translator`].
 #[derive(Debug, PartialEq)]

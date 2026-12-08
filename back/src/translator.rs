@@ -103,6 +103,22 @@ impl Translator {
         let visibility = self.visibility();
         let mut top_level_items: Vec<ra::Item> = Vec::new();
 
+        // Assert the runtime version.
+        top_level_items.push(ra::Item::Const(ra::ConstItem {
+            attributes: Vec::new(),
+            visibility: ra::Visibility::Private,
+            name: ra::Ident::UNDERSCORE,
+            ty: ra::Type::Unit,
+            value: ra::Expr::call_rt(
+                ra::RtItem::AssertRtVersion,
+                [ra::Expr::Array(
+                    crate::RUNTIME_VERSION_COMPONENTS
+                        .map(ra::Expr::LitU32)
+                        .into(),
+                )],
+            ),
+        }));
+
         // Translate all structs
         for (handle, ty) in module.types.iter() {
             if let TypeInner::Struct { ref members, .. } = ty.inner {
