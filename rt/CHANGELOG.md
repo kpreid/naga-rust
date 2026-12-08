@@ -7,6 +7,8 @@
 * `Zero` trait, replacing our use of `Default` to represent zero values.
   `num_traits::{Zero, ConstZero}` are still implemented too.
 * `Mat*` types now have a `ZERO` constant and implementations of the zero traits.
+* `assert_naga_rust_rt_version()` allows checking the version in use.
+  This will be used to catch incompatibilities between the `naga-rust-back` version and the `naga-rust-rt` version.
 
 ### Changed
 
