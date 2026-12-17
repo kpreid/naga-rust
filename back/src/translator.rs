@@ -1938,7 +1938,6 @@ impl Translator {
             self.translate_expr(
                 init,
                 &ExpressionCtx::Global {
-                    expressions: &module.global_expressions,
                     module,
                     module_info: info,
                 },
@@ -1975,7 +1974,6 @@ impl Translator {
             value: self.translate_expr(
                 init,
                 &ExpressionCtx::Global {
-                    expressions: &module.global_expressions,
                     module,
                     module_info: info,
                 },
@@ -2199,7 +2197,6 @@ enum ExpressionCtx<'a> {
     Global {
         module: &'a Module,
         module_info: &'a ModuleInfo,
-        expressions: &'a naga::Arena<Expression>,
     },
     Function {
         module: &'a Module,
@@ -2228,7 +2225,7 @@ impl<'a> ExpressionCtx<'a> {
 
     fn expressions(&self) -> &'a naga::Arena<Expression> {
         match self {
-            ExpressionCtx::Global { expressions, .. } => expressions,
+            ExpressionCtx::Global { module, .. } => &module.global_expressions,
             ExpressionCtx::Function { func_ctx, .. } => func_ctx.expressions,
         }
     }
