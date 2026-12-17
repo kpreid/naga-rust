@@ -98,10 +98,6 @@ impl Translator {
         module: &Module,
         info: &ModuleInfo,
     ) -> Result<crate::Rust, Error> {
-        if !module.overrides.is_empty() {
-            return Err(Error::Unimplemented("pipeline constants".into()));
-        }
-
         self.reset(module);
 
         let visibility = self.visibility();
@@ -123,6 +119,14 @@ impl Translator {
         for (handle, _) in module.constants.iter().filter(|&(_, c)| c.name.is_some()) {
             top_level_items.push(ra::Item::Const(
                 self.translate_global_constant(module, info, handle)?,
+            ));
+        }
+
+        // Translate all pipeline-overridable constants (override declarations).
+        // Note that we currently do not support overriding them in any way.
+        for (handle, _) in module.overrides.iter().filter(|&(_, c)| c.name.is_some()) {
+            top_level_items.push(ra::Item::Const(
+                self.translate_override(module, info, handle)?,
             ));
         }
 
@@ -1209,7 +1213,19 @@ impl Translator {
                 if constant.name.is_some() {
                     ra::Expr::Ident(self.name(&NameKey::Constant(handle)))
                 } else {
+                    // TODO: should we use a `const` block to ensure compile time evaluation?
                     self.translate_expr(constant.init, expr_ctx)?
+                }
+            }
+            Expression::Override(handle) => {
+                let r#override = &module.overrides[handle];
+                if r#override.name.is_some() {
+                    ra::Expr::Ident(self.name(&NameKey::Override(handle)))
+                } else if let Some(initializer) = r#override.init {
+                    // TODO: should we use a `const` block to ensure compile time evaluation?
+                    self.translate_expr(initializer, expr_ctx)?
+                } else {
+                    self.unimplemented_expr("override declarations without initializers")?
                 }
             }
             Expression::ZeroValue(_ty) => {
@@ -1223,7 +1239,6 @@ impl Translator {
                 ra::RtItem::SplatFromScalar(size),
                 [self.translate_expr(value, expr_ctx)?],
             ),
-            Expression::Override(_) => unreachable!(),
             Expression::FunctionArgument(pos) => {
                 let name_key = expr_ctx.expect_func_ctx().argument_key(pos);
                 ra::Expr::Ident(self.name(&name_key))
@@ -1978,6 +1993,40 @@ impl Translator {
                     module_info: info,
                 },
             )?,
+        })
+    }
+
+    /// Translates a [`naga::Override`] to a Rust `const` item.
+    fn translate_override(
+        &self,
+        module: &Module,
+        info: &ModuleInfo,
+        handle: Handle<naga::Override>,
+    ) -> Result<ra::ConstItem, Error> {
+        let name = self.name(&NameKey::Override(handle));
+        let visibility = self.visibility();
+        let ty = self.type_ast(
+            module,
+            module.overrides[handle].ty,
+            TypeTranslation::ShaderScalar,
+        )?;
+        let value = match module.overrides[handle].init {
+            Some(initializer) => self.translate_expr(
+                initializer,
+                &ExpressionCtx::Global {
+                    module,
+                    module_info: info,
+                },
+            )?,
+            None => self.unimplemented_expr("override declarations without initializers")?,
+        };
+
+        Ok(ra::ConstItem {
+            attributes: vec![], // Naga does not provide doc-strings for overrides.
+            visibility,
+            name,
+            ty,
+            value,
         })
     }
 
