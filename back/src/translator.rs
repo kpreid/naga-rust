@@ -2105,8 +2105,10 @@ impl Translator {
         Ok((ra::FormatString(rust_format_string), parameter_count))
     }
 
-    /// For a feature that naga-rust does not support, either return an immediate conversion error, or emit
-    /// an expression that panics when executed.
+    /// For a feature that naga-rust does not support, either return an immediate conversion error,
+    /// or an expression that panics when executed, depending on configuration.
+    ///
+    /// TODO: The message could be made better by naming the enclosing function.
     fn unimplemented_expr(&self, unimplemented_feature: &'static str) -> Result<ra::Expr, Error> {
         assert!(
             !unimplemented_feature.contains(['{', '}']),
@@ -2115,9 +2117,12 @@ impl Translator {
 
         if self.config.flags.contains(WriterFlags::ALLOW_UNIMPLEMENTED) {
             Ok(ra::Expr::FormatLikeMacro {
-                macro_path: ra::FormatMacro::Unimplemented,
+                // Note: We cannot use `unimplemented!()` because it is not yet callable in const
+                // context, but that doesn’t particularly matter because the difference is mainly
+                // for code being self-explanatory, and this is generated code.
+                macro_path: ra::FormatMacro::Panic,
                 format_string: ra::FormatString(alloc::format!(
-                    "this shader function contains a feature which \
+                    "this shader function uses a feature which \
                     cannot yet be translated to Rust, {unimplemented_feature}"
                 )),
                 arguments: Vec::new(),

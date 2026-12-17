@@ -56,7 +56,7 @@ fn unimplemented_feature_not_called() {
 }
 
 #[test]
-#[should_panic = "not implemented: this shader function contains a feature which cannot yet be translated to Rust, barriers"]
+#[should_panic = "this shader function uses a feature which cannot yet be translated to Rust, barriers"]
 fn unimplemented_feature_panic() {
     wgsl!(
         allow_unimplemented = true,
