@@ -57,7 +57,6 @@ fn allowed_unimplemented() {
     });
     assert_eq!(
         result.unwrap_err().downcast_ref::<&str>().unwrap(),
-        &"not implemented: this shader function contains a feature \
-            which cannot yet be translated to Rust, derivatives"
+        &"this shader function uses a feature which cannot yet be translated to Rust, derivatives"
     );
 }

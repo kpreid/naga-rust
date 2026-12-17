@@ -381,8 +381,8 @@ pub(crate) enum RtItem {
 pub(crate) enum FormatMacro {
     /// [`format_args!`].
     FormatArgs,
-    /// [`unimplemented!`].
-    Unimplemented,
+    /// [`panic!`].
+    Panic,
     /// User-provided path (not necessarily a single identifier).
     User(String),
 }
@@ -936,7 +936,7 @@ impl PrintAst for FormatMacro {
         let runtime_path = &ctx.runtime_path;
         match self {
             FormatMacro::FormatArgs => write!(out, "{runtime_path}::format_args"),
-            FormatMacro::Unimplemented => write!(out, "{runtime_path}::unimplemented"),
+            FormatMacro::Panic => write!(out, "{runtime_path}::panic"),
             FormatMacro::User(path_string) => out.write_str(path_string),
         }
     }
