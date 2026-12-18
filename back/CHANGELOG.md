@@ -1,5 +1,14 @@
 # Changelog for `naga-rust-back`
 
+## 0.5.1 (2026-12-17)
+
+### Added
+
+* Partial support for pipeline-overridable constants (`override` in WGSL).
+    * Each override declaration must have an initializer.
+    * Overriding the value is not supported; they are always treated like non-overridable constants.
+    * Arrays with overridable sizes are still not supported.
+
 ## 0.5.0 (2026-12-05)
 
 ### Added
