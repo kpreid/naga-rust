@@ -3,7 +3,8 @@
 mod arrays;
 mod constants;
 mod control_flow;
-mod globals_and_functions;
+mod functions;
+mod globals;
 mod math_functions;
 mod matrices;
 mod misc;
