@@ -1669,10 +1669,29 @@ impl Translator {
                 accept,
                 reject,
             } => {
+                let cond_ty = expr_ctx.resolve_type(condition);
                 // Calls {vector type}::select() method
                 ra::Expr::Method(
                     Box::new(self.translate_expr(reject, expr_ctx)?),
-                    Cow::Borrowed("select"),
+                    match cond_ty {
+                        TypeInner::Scalar(naga::Scalar {
+                            kind: naga::ScalarKind::Bool,
+                            width: _,
+                        }) => Cow::Borrowed("select_s"),
+                        TypeInner::Vector {
+                            scalar:
+                                naga::Scalar {
+                                    kind: naga::ScalarKind::Bool,
+                                    width: _,
+                                },
+                            ..
+                        } => Cow::Borrowed("select_v"),
+                        _ => {
+                            return Err(Error::Unimplemented(String::from(
+                                "unrecognized overload of naga::Expression::Select",
+                            )));
+                        }
+                    },
                     vec![
                         self.translate_expr(accept, expr_ctx)?,
                         self.translate_expr(condition, expr_ctx)?,

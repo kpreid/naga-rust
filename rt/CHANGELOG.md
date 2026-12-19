@@ -9,11 +9,13 @@
 * `Mat*` types now have a `ZERO` constant and implementations of the zero traits.
 * `assert_naga_rust_rt_version()` allows checking the version in use.
   This will be used to catch incompatibilities between the `naga-rust-back` version and the `naga-rust-rt` version.
+* `Vec*::select_s()`
 
 ### Changed
 
 * `zero()` is now a `const fn`, enabling zero initialization of global variables.
   It no longer uses the `Default` trait, but our `Zero` trait.
+* Renamed `Vec*::select()` to `select_v()`
 
 ## 0.4.1 (2026-12-05)
 

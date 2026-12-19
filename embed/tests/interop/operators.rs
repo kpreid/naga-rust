@@ -104,7 +104,7 @@ fn bool_vector_ops() {
 }
 
 #[test]
-fn bool_builtin_fns() {
+fn bool_vector_builtin_fns() {
     wgsl!(
         r"
         fn any_all(input: vec3<bool>) -> vec2<bool> {
@@ -130,6 +130,23 @@ fn bool_builtin_fns() {
         );
         assert_eq!(select_shim(input, a, b), select_expected);
     }
+}
+
+/// Test the overload of `select()` that takes a single `bool` rather than a vector of them.
+#[test]
+fn select_scalar_cond() {
+    wgsl!(
+        r"
+        fn select_shim(input: bool, a: vec3<i32>, b: vec3<i32>) -> vec3<i32> {
+            return select(a, b, input);
+        }
+        "
+    );
+
+    let a = Vec3::new(1, 2, 3);
+    let b = Vec3::new(4, 5, 6);
+    assert_eq!(select_shim(true, a, b), b);
+    assert_eq!(select_shim(false, a, b), a);
 }
 
 #[test]
