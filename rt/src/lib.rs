@@ -18,6 +18,7 @@ extern crate std;
 mod matrix;
 pub mod texture;
 mod vector;
+mod zero;
 
 // -------------------------------------------------------------------------------------------------
 
@@ -27,6 +28,7 @@ pub use texture::{
     TextureMultisampled2d,
 };
 pub use vector::*;
+pub use zero::{Zero, zero};
 
 // The generated code may use these items, so it needs to be able to name them unambiguously.
 pub use core::{
@@ -35,16 +37,6 @@ pub use core::{
 };
 
 // -------------------------------------------------------------------------------------------------
-
-/// Returns the [WGSL zero value] of a type.
-///
-/// Conveniently, all of the types for which this is defined also implement [`Default`] to return
-/// zero, so this is actually an alias for [`Default::default()`].
-///
-/// [WGSL zero value]: https://www.w3.org/TR/2026/CRD-WGSL-20260507/#zero-value
-pub fn zero<T: Default>() -> T {
-    Default::default()
-}
 
 /// Equivalent to [`Into::into()`].
 ///

@@ -1,5 +1,7 @@
 use core::ops;
 
+use num_traits::ConstZero;
+
 use crate::{Scalar, Vec2, Vec3, Vec4};
 
 #[cfg(feature = "bytemuck")]
@@ -227,6 +229,35 @@ macro_rules! matrix_struct {
                         // dot product of LHS row with RHS columns
                         $( self.dot(rhs.$column_field) ),*
                     )
+                }
+            }
+
+            // Zero constant and traits.
+            impl<T: crate::Zero> [< Mat $columns x $rows >]<T> {
+                // inherent so that traits are not needed in scope
+                pub const ZERO: Self = <Self as crate::Zero>::ZERO;
+            }
+            impl<T: crate::Zero> crate::Zero for [< Mat $columns x $rows >]<T>
+            {
+                const ZERO: Self = Self { $( $column_field: <$column_type<T> as crate::Zero>::ZERO, )* };
+            }
+            impl<T: ConstZero> ConstZero for [< Mat $columns x $rows >]<T>
+            where
+                Self: ops::Add<Output = Self>,
+                $column_type<T>: ops::Add<Output = $column_type<T>>,
+            {
+                const ZERO: Self = Self { $( $column_field: <$column_type<T>>::ZERO, )* };
+            }
+            impl<T> num_traits::Zero for [< Mat $columns x $rows >]<T>
+            where
+                Self: ConstZero,
+                $column_type<T>: ConstZero,
+            {
+                fn zero() -> Self {
+                    Self::ZERO
+                }
+                fn is_zero(&self) -> bool {
+                    $(<$column_type<T>>::is_zero(&self.$column_field) & )* true
                 }
             }
 
