@@ -175,7 +175,6 @@ mod implicit_zero {
         assert_eq!(Globals::new().x, [Scalar(0); 3]);
     }
 
-    #[cfg(false)] // TODO: struct zero initialization not implemented yet
     #[test]
     fn r#struct() {
         wgsl! {

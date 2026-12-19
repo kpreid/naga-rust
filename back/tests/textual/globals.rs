@@ -133,6 +133,9 @@ fn globals_and_resources_enabled_and_visibility() {
                     Self { value: ::naga_rust_rt::into(value) }
                 }
             }
+            impl ::naga_rust_rt::Zero for Struct {
+                const ZERO: Self = Self { value: 0i32 };
+            }
             #[allow(non_upper_case_globals)]
             const A_CONSTANT: ::naga_rust_rt::Scalar<i32> = ::naga_rust_rt::Scalar(2i32);
             struct Resources<'g> {
@@ -191,6 +194,9 @@ fn globals_and_resources_enabled_and_visibility() {
                 pub fn new(value: impl ::naga_rust_rt::Into<i32>) -> Self {
                     Self { value: ::naga_rust_rt::into(value) }
                 }
+            }
+            impl ::naga_rust_rt::Zero for Struct {
+                const ZERO: Self = Self { value: 0i32 };
             }
             #[allow(non_upper_case_globals)]
             pub const A_CONSTANT: ::naga_rust_rt::Scalar<i32> = ::naga_rust_rt::Scalar(2i32);

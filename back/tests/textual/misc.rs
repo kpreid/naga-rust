@@ -65,6 +65,9 @@ fn documentation_enabled() {
                     Self { field: ::naga_rust_rt::into(field) }
                 }
             }
+            impl ::naga_rust_rt::Zero for DStruct {
+                const ZERO: Self = Self { field: 0i32 };
+            }
             #[doc = "Constant documentation."]
             #[allow(non_upper_case_globals)]
             const D_CONSTANT: ::naga_rust_rt::Scalar<i32> = ::naga_rust_rt::Scalar(1i32);
@@ -129,6 +132,9 @@ fn documentation_disabled() {
                     Self { field: ::naga_rust_rt::into(field) }
                 }
             }
+            impl ::naga_rust_rt::Zero for DStruct {
+                const ZERO: Self = Self { field: 0i32 };
+            }
             #[allow(non_upper_case_globals)]
             const D_CONSTANT: ::naga_rust_rt::Scalar<i32> = ::naga_rust_rt::Scalar(1i32);
             struct Resources {
@@ -192,6 +198,9 @@ fn type_alias() {
                     Self { y: ::naga_rust_rt::into(y) }
                 }
             }
+            impl ::naga_rust_rt::Zero for Baz {
+                const ZERO: Self = Self { y: ::naga_rust_rt::zero() };
+            }
             #[::naga_rust_rt::derive(::naga_rust_rt::Clone, ::naga_rust_rt::Copy, ::naga_rust_rt::Debug, ::naga_rust_rt::PartialEq)]
             #[repr(C)]
             struct Foo {
@@ -201,6 +210,9 @@ fn type_alias() {
                 fn new(x: impl ::naga_rust_rt::Into<Baz>) -> Self {
                     Self { x: ::naga_rust_rt::into(x) }
                 }
+            }
+            impl ::naga_rust_rt::Zero for Foo {
+                const ZERO: Self = Self { x: ::naga_rust_rt::zero() };
             }
         "}
     );

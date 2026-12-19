@@ -860,7 +860,7 @@ dependencies = [
 
 [[package]]
 name = "naga-rust-back"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "arrayvec",
  "bitflags 2.13.2",
@@ -885,7 +885,7 @@ dependencies = [
 
 [[package]]
 name = "naga-rust-macros"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "litrs",
  "naga",

@@ -649,42 +649,71 @@ impl Translator {
             fields,
         })];
 
-        // Constructor (if not dynamically sized)
+        // Constructor and Zero impl (if not dynamically sized)
         if !dyn_sized {
-            let mut constructor_parameters = Vec::new();
-            let mut constructor_fields = Vec::new();
-            for (member_name, member) in self.iter_struct_members(struct_handle, members) {
-                constructor_parameters.push((
-                    ra::Pattern::Binding(member_name.clone()),
-                    ra::Type::ImplInto(Box::new(self.type_ast(
-                        module,
-                        member.ty,
-                        TypeTranslation::RustScalar,
-                    )?)),
-                ));
-                constructor_fields.push((
-                    member_name.clone(),
-                    ra::Expr::call_rt(ra::RtItem::IntoFn, [ra::Expr::Ident(member_name)]),
-                ));
-            }
+            let (constructor_parameters, constructor_fields, zero_fields): (
+                Vec<(ra::Pattern, ra::Type)>,
+                Vec<(ra::Ident, ra::Expr)>,
+                Vec<(ra::Ident, ra::Expr)>,
+            ) = self
+                .iter_struct_members(struct_handle, members)
+                .map(|(member_name, member)| -> Result<(_, _, _), Error> {
+                    Ok((
+                        (
+                            ra::Pattern::Binding(member_name.clone()),
+                            ra::Type::ImplInto(Box::new(self.type_ast(
+                                module,
+                                member.ty,
+                                TypeTranslation::RustScalar,
+                            )?)),
+                        ),
+                        (
+                            member_name.clone(),
+                            ra::Expr::call_rt(
+                                ra::RtItem::IntoFn,
+                                [ra::Expr::Ident(member_name.clone())],
+                            ),
+                        ),
+                        (
+                            member_name.clone(),
+                            self.zero_value_ast(module, member.ty, TypeTranslation::RustScalar),
+                        ),
+                    ))
+                })
+                .collect::<Result<_, Error>>()?;
 
-            let constructor_fn = ra::FunctionItem {
-                attributes: vec![],
-                visibility,
-                const_: false,
-                name: ra::Ident::NEW,
-                self_param: None,
-                parameters: constructor_parameters,
-                return_type: ra::Type::Self_,
-                body: ra::Block::expr(ra::Expr::Struct(ra::Type::Self_, constructor_fields)),
-            };
-
-            items.push(ra::Item::Impl(
-                ra::Generics::None,
-                None,
-                self_ty,
-                vec![ra::Item::Function(constructor_fn)],
-            ));
+            items.extend([
+                ra::Item::Impl(
+                    ra::Generics::None,
+                    None,
+                    self_ty.clone(),
+                    vec![ra::Item::Function(ra::FunctionItem {
+                        attributes: vec![],
+                        visibility,
+                        const_: false,
+                        name: ra::Ident::NEW,
+                        self_param: None,
+                        parameters: constructor_parameters,
+                        return_type: ra::Type::Self_,
+                        body: ra::Block::expr(ra::Expr::Struct(
+                            ra::Type::Self_,
+                            constructor_fields,
+                        )),
+                    })],
+                ),
+                ra::Item::Impl(
+                    ra::Generics::None,
+                    Some(ra::Trait::Zero),
+                    self_ty,
+                    vec![ra::Item::Const(ra::ConstItem {
+                        attributes: vec![],
+                        visibility: ra::Visibility::Trait,
+                        name: ra::Ident::ZERO_CONST,
+                        ty: ra::Type::Self_,
+                        value: ra::Expr::Struct(ra::Type::Self_, zero_fields),
+                    })],
+                ),
+            ]);
         }
 
         Ok(items)
