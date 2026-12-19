@@ -575,9 +575,29 @@ macro_rules! impl_vector_regular_fns {
                 Self { $( $component: value.0, )* }
             }
 
+            /// Returns `self` if `cond` is `false`, and `t` if `cond` is `true`.
+            ///
+            /// This corresponds to the first overload of WGSL
+            /// [`select()`](https://www.w3.org/TR/2026/CRD-WGSL-20261128/#select-builtin).
+            pub const fn select_s(self, t: Self, cond: Scalar<bool>) -> Self
+            where
+                T: Copy
+            {
+                // An obvious alternative would be to use `core::hint::select_unpredictable` here,
+                // but that hint might not necessarily be desirable.
+                if cond.into_branch_condition() {
+                    t
+                } else {
+                    self
+                }
+            }
+
             /// Replaces the elements of `self` with the elements of `trues` wherever
             /// `mask` contains [`true`].
-            pub const fn select(self, trues: Self, mask: $ty<bool>) -> Self
+            ///
+            /// This corresponds to the second overload of WGSL
+            /// [`select()`](https://www.w3.org/TR/2026/CRD-WGSL-20261128/#select-builtin).
+            pub const fn select_v(self, trues: Self, mask: $ty<bool>) -> Self
             where
                 T: Copy
             {
@@ -894,7 +914,7 @@ impl Scalar<bool> {
     /// This method only exists for `Scalar<bool>`.
     // (In the future when we support SIMD, this will be unavailable in the SIMD mode.)
     #[mutants::skip] // causes infinite loops if mutated
-    pub fn into_branch_condition(self) -> bool {
+    pub const fn into_branch_condition(self) -> bool {
         self.0
     }
 }
