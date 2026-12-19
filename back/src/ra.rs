@@ -45,6 +45,7 @@ impl Ident {
 
     pub const NEW: Self = Self(Cow::Borrowed("new"));
     pub const DEFAULT: Self = Self(Cow::Borrowed("default"));
+    pub const ZERO_CONST: Self = Self(Cow::Borrowed("ZERO"));
 
     /// Generate a name for the handle, which starts with `_`.
     pub(crate) fn gensym(handle: naga::Handle<naga::Expression>) -> Self {
@@ -153,6 +154,8 @@ pub(crate) enum Trait {
     Debug,
     Default,
     PartialEq,
+    /// `naga_rust_rt::Zero`,
+    Zero,
     /// User-provided path (not necessarily a single identifier).
     User(String),
 }
@@ -687,6 +690,7 @@ impl PrintAst for Trait {
             Trait::Debug => "Debug",
             Trait::Default => "Default",
             Trait::PartialEq => "PartialEq",
+            Trait::Zero => "Zero",
             Trait::User(name) => {
                 // Write the name literally with no path prefix.
                 return out.write_str(name);

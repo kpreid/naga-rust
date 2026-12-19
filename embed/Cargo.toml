@@ -1,6 +1,6 @@
 [package]
 name = "naga-rust-embed"
-version = "0.3.3"
+version = "0.3.4"
 edition = "2024"
 rust-version.workspace = true
 description = "Translates WGSL shader code to Rust embedded in your Rust code."
@@ -30,8 +30,8 @@ bytemuck = ["naga-rust-rt/bytemuck"]
 std = ["alloc", "naga-rust-rt/std"]
 
 [dependencies]
-naga-rust-macros = { version = "0.5.1", path = "../macros" }
-naga-rust-rt = { version = "0.4.1", path = "../rt", default-features = false }
+naga-rust-macros = { version = "0.6.0", path = "../macros" }
+naga-rust-rt = { version = "0.5.0", path = "../rt", default-features = false }
 
 [dev-dependencies]
 exhaust.workspace = true

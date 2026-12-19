@@ -1,5 +1,16 @@
 # Changelog for `naga-rust-rt`
 
+## 0.5.0 (Unreleased)
+
+### Added
+
+* `Zero` trait, replacing our use of `Default` to represent zero values.
+
+### Changed
+
+* `zero()` is now a `const fn`, enabling zero initialization of constants and global variables.
+  It no longer uses the `Default` trait, but our `Zero` trait.
+
 ## 0.4.1 (2026-12-05)
 
 ### Added

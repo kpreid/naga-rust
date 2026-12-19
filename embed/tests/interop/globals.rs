@@ -1,7 +1,7 @@
 //! Tests of `global_struct` or its absence, and the translation of global variables
 //! and the resource interface.
 
-use naga_rust_embed::rt::{Scalar, Vec2};
+use naga_rust_embed::rt::{Mat2x2, Scalar, Vec2};
 use naga_rust_embed::wgsl;
 
 #[test]
@@ -120,4 +120,73 @@ fn mutate() {
     assert_eq!((&g).read(), 2);
     g.write_indirect(3);
     assert_eq!((&g).read(), 3);
+}
+
+/// Testing implicit zero initialization thoroughly because it is the place where we
+/// require that zero values are constants.
+mod implicit_zero {
+    use super::*;
+
+    #[test]
+    fn bool() {
+        wgsl! {
+            global_struct = Globals,
+            "var<private> x: bool;"
+        }
+        assert_eq!(Globals::new().x, Scalar(false));
+    }
+
+    #[test]
+    fn scalar() {
+        wgsl! {
+            global_struct = Globals,
+            "var<private> x: i32;"
+        }
+        assert_eq!(Globals::new().x, Scalar(0));
+    }
+
+    #[test]
+    fn vector() {
+        wgsl! {
+            global_struct = Globals,
+            "var<private> x: vec2<i32>;"
+        }
+        assert_eq!(Globals::new().x, Vec2::new(0, 0));
+    }
+
+    #[test]
+    fn matrix() {
+        wgsl! {
+            global_struct = Globals,
+            "var<private> x: mat2x2<f32>;"
+        }
+        assert_eq!(
+            Globals::new().x,
+            Mat2x2::new(Vec2::new(0., 0.), Vec2::new(0., 0.))
+        );
+    }
+
+    #[test]
+    fn array() {
+        wgsl! {
+            global_struct = Globals,
+            "var<private> x: array<i32, 3>;"
+        }
+        assert_eq!(Globals::new().x, [Scalar(0); 3]);
+    }
+
+    #[test]
+    fn r#struct() {
+        wgsl! {
+            global_struct = Globals,
+            "
+            struct Foo {
+                a: i32,
+                b: f32,
+            }
+            var<private> x: Foo;
+            "
+        }
+        assert_eq!(Globals::new().x, Foo { a: 0, b: 0. });
+    }
 }

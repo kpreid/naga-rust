@@ -1,5 +1,15 @@
 # Changelog for `naga-rust-back`
 
+## 0.6.0 (Unreleased)
+
+### Added
+
+* Shader-defined structs implement the `naga_rust_rt::Zero` trait.
+
+### Changed
+
+* Translated code requires `naga-rust-rt` version 0.6.0 or later.
+
 ## 0.5.1 (2026-12-17)
 
 ### Added
