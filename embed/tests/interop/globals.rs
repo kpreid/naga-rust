@@ -44,8 +44,9 @@ fn both_globals_and_resources() {
             r"
             @group(0) @binding(0) var<uniform> foo: i32;
             var<private> bar: i32 = 1;
-            fn combine() -> i32 {
-                return foo + bar;
+            struct Struct { value: i32 }
+            fn combine() -> Struct {
+                return Struct(foo + bar);
             } 
             "
         );
@@ -53,7 +54,7 @@ fn both_globals_and_resources() {
 
     assert_eq!(
         stuff::Globals::new(&stuff::Resources { foo: Scalar(100) }).combine(),
-        101
+        stuff::Struct { value: 101 }
     );
 }
 

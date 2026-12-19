@@ -108,8 +108,9 @@ fn globals_and_resources_enabled_and_visibility() {
         @group(0) @binding(1) var texture: texture_2d<f32>;
         var<private> bar: i32 = 1;
         const A_CONSTANT: i32 = 2;
-        fn combine(baz: i32, qux: i32) -> i32 {
-            return foo + bar + baz + qux;
+        struct Struct { value: i32 }
+        fn combine(baz: i32, qux: i32) -> Struct {
+            return Struct(foo + bar + baz + qux);
         } 
     ";
 
@@ -122,6 +123,16 @@ fn globals_and_resources_enabled_and_visibility() {
             source
         ),
         indoc::indoc! {"
+            #[::naga_rust_rt::derive(::naga_rust_rt::Clone, ::naga_rust_rt::Copy, ::naga_rust_rt::Debug, ::naga_rust_rt::PartialEq)]
+            #[repr(C)]
+            struct Struct {
+                value: i32,
+            }
+            impl Struct {
+                fn new(value: impl ::naga_rust_rt::Into<i32>) -> Self {
+                    Self { value: ::naga_rust_rt::into(value) }
+                }
+            }
             #[allow(non_upper_case_globals)]
             const A_CONSTANT: ::naga_rust_rt::Scalar<i32> = ::naga_rust_rt::Scalar(2i32);
             struct Resources<'g> {
@@ -144,7 +155,7 @@ fn globals_and_resources_enabled_and_visibility() {
                     &self,
                     baz: impl ::naga_rust_rt::Into<::naga_rust_rt::Scalar<i32>>,
                     qux: impl ::naga_rust_rt::Into<::naga_rust_rt::Scalar<i32>>,
-                ) -> i32 {
+                ) -> Struct {
                     ::naga_rust_rt::into(self.v_combine(::naga_rust_rt::into(baz), ::naga_rust_rt::into(qux)))
                 }
                 #[allow(unused_parens, clippy::all, clippy::pedantic, clippy::nursery)]
@@ -152,10 +163,10 @@ fn globals_and_resources_enabled_and_visibility() {
                     &self,
                     baz: ::naga_rust_rt::Scalar<i32>,
                     qux: ::naga_rust_rt::Scalar<i32>,
-                ) -> ::naga_rust_rt::Scalar<i32> {
+                ) -> Struct {
                     let _e3 = self.resources.foo;
                     let _e5 = self.bar;
-                    return (((_e3 + _e5) + baz) + qux);
+                    return <Struct>::new((((_e3 + _e5) + baz) + qux));
                 }
             }
         "}
@@ -171,6 +182,16 @@ fn globals_and_resources_enabled_and_visibility() {
             source
         ),
         indoc::indoc! {"
+            #[::naga_rust_rt::derive(::naga_rust_rt::Clone, ::naga_rust_rt::Copy, ::naga_rust_rt::Debug, ::naga_rust_rt::PartialEq)]
+            #[repr(C)]
+            pub struct Struct {
+                pub value: i32,
+            }
+            impl Struct {
+                pub fn new(value: impl ::naga_rust_rt::Into<i32>) -> Self {
+                    Self { value: ::naga_rust_rt::into(value) }
+                }
+            }
             #[allow(non_upper_case_globals)]
             pub const A_CONSTANT: ::naga_rust_rt::Scalar<i32> = ::naga_rust_rt::Scalar(2i32);
             pub struct Resources<'g> {
@@ -193,7 +214,7 @@ fn globals_and_resources_enabled_and_visibility() {
                     &self,
                     baz: impl ::naga_rust_rt::Into<::naga_rust_rt::Scalar<i32>>,
                     qux: impl ::naga_rust_rt::Into<::naga_rust_rt::Scalar<i32>>,
-                ) -> i32 {
+                ) -> Struct {
                     ::naga_rust_rt::into(self.v_combine(::naga_rust_rt::into(baz), ::naga_rust_rt::into(qux)))
                 }
                 #[allow(unused_parens, clippy::all, clippy::pedantic, clippy::nursery)]
@@ -201,10 +222,10 @@ fn globals_and_resources_enabled_and_visibility() {
                     &self,
                     baz: ::naga_rust_rt::Scalar<i32>,
                     qux: ::naga_rust_rt::Scalar<i32>,
-                ) -> ::naga_rust_rt::Scalar<i32> {
+                ) -> Struct {
                     let _e3 = self.resources.foo;
                     let _e5 = self.bar;
-                    return (((_e3 + _e5) + baz) + qux);
+                    return <Struct>::new((((_e3 + _e5) + baz) + qux));
                 }
             }
         "}
