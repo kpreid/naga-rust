@@ -1228,10 +1228,7 @@ impl Translator {
                     self.unimplemented_expr("override declarations without initializers")?
                 }
             }
-            Expression::ZeroValue(_ty) => {
-                // TODO: need to translate type
-                ra::Expr::call_rt(ra::RtItem::ZeroFn, [])
-            }
+            Expression::ZeroValue(ty) => self.zero_value_ast(module, ty, TypeTranslation::Simd),
             Expression::Compose { ty, ref components } => {
                 self.constructor_expression_ast(ty, components, expr_ctx)?
             }
@@ -1902,6 +1899,50 @@ impl Translator {
         })
     }
 
+    /// Expression that produces a zero value of the given type.
+    ///
+    /// Can always fall back to `naga_rust_rt::zero`, but generates a 0 literal if possible
+    /// to make the translation easier to process.
+    fn zero_value_ast(
+        &self,
+        module: &Module,
+        type_handle: Handle<naga::Type>,
+        type_translation: TypeTranslation,
+    ) -> ra::Expr {
+        fn scalar_zero(scalar: naga::Scalar) -> Option<ra::Expr> {
+            let naga::Scalar { kind, width } = scalar;
+            Some(match (kind, width) {
+                (naga::ScalarKind::Bool, _) => ra::Expr::LitBool(false),
+                (naga::ScalarKind::Sint, 4) => ra::Expr::LitI32(0),
+                (naga::ScalarKind::Sint, 8) => ra::Expr::LitI64(0),
+                (naga::ScalarKind::Uint, 4) => ra::Expr::LitU32(0),
+                (naga::ScalarKind::Uint, 8) => ra::Expr::LitU64(0),
+                (naga::ScalarKind::Float, 4) => ra::Expr::LitF32(0.0),
+                (naga::ScalarKind::Float, 8) => ra::Expr::LitF64(0.0),
+                _ => return None,
+            })
+        }
+
+        match (type_translation, &module.types[type_handle].inner) {
+            (TypeTranslation::RustScalar, &TypeInner::Scalar(scalar)) => {
+                if let Some(rust_literal) = scalar_zero(scalar) {
+                    return rust_literal;
+                }
+            }
+            (TypeTranslation::ShaderScalar | TypeTranslation::Simd, &TypeInner::Scalar(scalar)) => {
+                if let Some(rust_literal) = scalar_zero(scalar) {
+                    return ra::Expr::call_rt(ra::RtItem::Scalar, [rust_literal]);
+                }
+            }
+
+            _ => {}
+        }
+
+        // Generic fallback for all other cases.
+        // TODO: Add a turbofish if WriterFlags::EXPLICIT_TYPES is enabled.
+        ra::Expr::call_rt(ra::RtItem::ZeroFn, [])
+    }
+
     fn translate_global_variable_to_struct_field(
         &self,
         module: &Module,
@@ -1958,7 +1999,7 @@ impl Translator {
                 },
             )
         } else {
-            Ok(ra::Expr::call_rt(ra::RtItem::ZeroFn, []))
+            Ok(self.zero_value_ast(module, global.ty, TypeTranslation::Simd))
         }
     }
 
