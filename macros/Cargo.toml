@@ -1,6 +1,6 @@
 [package]
 name = "naga-rust-macros"
-version = "0.5.1"
+version = "0.6.0"
 edition = "2024"
 rust-version.workspace = true
 description = "Macros for the `naga-rust-embed` library."
@@ -22,7 +22,7 @@ doctest = false
 # <https://github.com/rust-lang/rust/issues/136652>
 litrs = { version = "1.0.0", features = ["proc-macro2"] }
 naga = { workspace = true, features = ["wgsl-in"] }
-naga-rust-back = { version = "0.5.1", path = "../back" }
+naga-rust-back = { version = "0.6.0", path = "../back" }
 proc-macro2.workspace = true
 
 [dev-dependencies]

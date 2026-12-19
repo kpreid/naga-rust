@@ -49,6 +49,9 @@ fn omitting_functions() {
                 Self { field: ::naga_rust_rt::into(field) }
             }
         }
+        impl ::naga_rust_rt::Zero for Struct {
+            const ZERO: Self = Self { field: 0f32 };
+        }
         #[allow(non_upper_case_globals)]
         const CONSTANT: ::naga_rust_rt::Scalar<f32> = ::naga_rust_rt::Scalar(1f32);
     "};
@@ -117,6 +120,9 @@ fn omitting_functions_also_allows_omitting_resources() {
                 fn new(foo: impl ::naga_rust_rt::Into<i32>) -> Self {
                     Self { foo: ::naga_rust_rt::into(foo) }
                 }
+            }
+            impl ::naga_rust_rt::Zero for Uniforms {
+                const ZERO: Self = Self { foo: 0i32 };
             }
         "}
     );

@@ -31,6 +31,9 @@ fn struct_decl_and_ctor() {
                     Self { x: ::naga_rust_rt::into(x), y: ::naga_rust_rt::into(y) }
                 }
             }
+            impl ::naga_rust_rt::Zero for Foo {
+                const ZERO: Self = Self { x: 0i32, y: 0u32 };
+            }
             "
         }
     );
@@ -60,6 +63,9 @@ fn struct_custom_derive_rule() {
                     Self { x: ::naga_rust_rt::into(x) }
                 }
             }
+            impl ::naga_rust_rt::Zero for Foo {
+                const ZERO: Self = Self { x: 0i32 };
+            }
             #[::naga_rust_rt::derive(::naga_rust_rt::Clone, ::naga_rust_rt::Copy, ::naga_rust_rt::Debug, ::naga_rust_rt::PartialEq)]
             #[repr(C)]
             struct Bar {
@@ -69,6 +75,9 @@ fn struct_custom_derive_rule() {
                 fn new(x: impl ::naga_rust_rt::Into<i32>) -> Self {
                     Self { x: ::naga_rust_rt::into(x) }
                 }
+            }
+            impl ::naga_rust_rt::Zero for Bar {
+                const ZERO: Self = Self { x: 0i32 };
             }
         "}
     );
