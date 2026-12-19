@@ -445,8 +445,16 @@ impl Translator {
         };
 
         let self_param = if self.config.functions_are_methods() {
-            // TODO: need to figure out whether &mut is needed
-            Some(ra::PtrKind::Shared(None))
+            if func_ctx
+                .info
+                .global_uses
+                .iter()
+                .any(|gu| gu.contains(naga::valid::GlobalUse::WRITE))
+            {
+                Some(ra::PtrKind::Exclusive(None))
+            } else {
+                Some(ra::PtrKind::Shared(None))
+            }
         } else if func_ctx.info.global_variable_count() > 0 {
             unreachable!(
                 "function has globals but globals are not enabled; \

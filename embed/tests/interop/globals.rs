@@ -91,3 +91,33 @@ fn omitting_functions_also_allows_omitting_resources() {
 
     type _Exists = Uniforms;
 }
+
+/// Methods must be given `&mut self` when needed to write to globals.
+#[test]
+fn mutate() {
+    #![expect(clippy::needless_borrow)]
+
+    wgsl! {
+        global_struct = Globals,
+        r"
+        var<private> foo: i32 = 1;
+        fn write(value: i32) {
+            foo = value;
+        }
+        fn write_indirect(value: i32) {
+            write(value);
+        }
+        fn read() -> i32 {
+            return foo;
+        }
+        "
+    }
+
+    // The `&g`s prove that we don’t have `&mut self` where *not* necessary.
+    let mut g = Globals::new();
+    assert_eq!((&g).read(), 1);
+    g.write(2);
+    assert_eq!((&g).read(), 2);
+    g.write_indirect(3);
+    assert_eq!((&g).read(), 3);
+}
