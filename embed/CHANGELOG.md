@@ -1,5 +1,11 @@
 # Changelog for `naga-rust-embed`
 
+## 0.3.4 (Unreleased)
+
+### Added
+
+* Improved support for global variables without initializers.
+
 ## 0.3.3 (2026-12-17)
 
 ### Added

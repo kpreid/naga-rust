@@ -1,4 +1,5 @@
 use core::{cmp, fmt, ops};
+
 use num_traits::ConstZero;
 
 // Provides float math functions without std.
@@ -677,9 +678,12 @@ macro_rules! impl_vector_regular_fns {
         impl_index!($component_count, $ty, u32);
 
         // Zero constant and traits.
-        impl<T: ConstZero> $ty<T> {
+        impl<T: crate::Zero> $ty<T> {
             // inherent so that traits are not needed in scope
-            pub const ZERO: Self = Self { $( $component: T::ZERO, )* };
+            pub const ZERO: Self = <Self as crate::Zero>::ZERO;
+        }
+        impl<T: crate::Zero> crate::Zero for $ty<T> {
+            const ZERO: Self = Self { $( $component: T::ZERO, )* };
         }
         impl<T: ConstZero> ConstZero for $ty<T>
         where
