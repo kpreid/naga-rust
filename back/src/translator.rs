@@ -271,7 +271,7 @@ impl Translator {
                         ra::Type::User(global_struct_name.clone(), global_lifetime_generics),
                         vec![ra::Item::Function(ra::FunctionItem {
                             attributes: Vec::new(),
-                            visibility: ra::Visibility::Private, // actually implicit-public
+                            visibility: ra::Visibility::Trait,
                             const_: false,
                             name: ra::Ident::DEFAULT,
                             self_param: None,
