@@ -1,5 +1,21 @@
 # Changelog for `naga-rust-back`
 
+## 0.6.0 (Unreleased)
+
+### Added
+
+* Shader-defined structs implement the `naga_rust_rt::Zero` trait.
+  This allows shader variables to implicitly zero-initialize them, as in this WGSL example:
+
+  ```wgsl
+  struct Foo { x: i32 }
+  var<private> foo: Foo;
+  ```
+
+### Changed
+
+* Translated code requires `naga-rust-rt` version 0.6.0 or later.
+
 ## 0.5.1 (2026-12-17)
 
 ### Added
