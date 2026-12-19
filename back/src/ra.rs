@@ -146,7 +146,7 @@ pub(crate) enum Lanes {
 }
 
 /// A Rust trait or derive macro name.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub(crate) enum Trait {
     Clone,
     Copy,
@@ -463,8 +463,15 @@ pub(crate) enum Attribute {
 
 #[derive(Clone, Copy)]
 pub(crate) enum Visibility {
+    /// The empty string, denoting privacy.
     Private,
+    /// `pub`
     Public,
+    /// The empty string, denoting a trait impl item.
+    ///
+    /// This is not syntactically different from [`Self::Private`] but is mandatory to
+    /// avoid confusion.
+    Trait,
 }
 
 /// A Rust item.
@@ -474,7 +481,20 @@ pub(crate) enum Item {
     Function(FunctionItem),
     Const(ConstItem),
     Struct(StructItem),
+    /// If a trait is specified, then no item may have a visibility other than
+    /// [`Visibility::Trait`].
     Impl(Generics, Option<Trait>, Type, Vec<Item>),
+}
+
+impl Item {
+    fn visibility(&self) -> Option<Visibility> {
+        match *self {
+            Item::Function(FunctionItem { visibility, .. }) => Some(visibility),
+            Item::Const(ConstItem { visibility, .. }) => Some(visibility),
+            Item::Struct(StructItem { visibility, .. }) => Some(visibility),
+            Item::Impl(..) => None,
+        }
+    }
 }
 
 /// A Rust function item: `fn name(...) {...}`
@@ -1137,7 +1157,7 @@ impl Attribute {
 impl fmt::Display for Visibility {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Visibility::Private => Ok(()),
+            Visibility::Private | Visibility::Trait => Ok(()),
             Visibility::Public => f.write_str("pub "),
         }
     }
@@ -1161,6 +1181,11 @@ impl PrintAst for Item {
                 ty.write(out, ctx)?;
                 writeln!(out, " {{")?;
                 for item in assoc_items {
+                    assert!(
+                        trait_.is_none()
+                            || matches!(item.visibility(), None | Some(Visibility::Trait)),
+                        "associated items in {trait_:?} impl should have Visibility::Trait"
+                    );
                     item.write(out, ctx)?;
                 }
                 writeln!(out, "{indent}}}")
