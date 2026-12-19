@@ -1,5 +1,3 @@
-//! Textual tests which aren’t like very many others and don’t have their own module.
-
 use pretty_assertions::assert_eq;
 
 use naga_rust_back::{Condition, Config, Effect, Inline};
