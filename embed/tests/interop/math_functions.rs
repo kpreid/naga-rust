@@ -1,4 +1,6 @@
-//! Tests for built-in mathematical functions.
+//! Tests for built-in mathematical functions, mostly corresponding to `naga::MathFunction`.
+//!
+//! Note: Packing/unpacking functions are located in [`super::pack_and_unpack`].
 
 use naga_rust_embed::rt::Vec3;
 use naga_rust_embed::wgsl;

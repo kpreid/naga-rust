@@ -15,6 +15,7 @@ extern crate alloc;
 #[cfg(feature = "std")]
 extern crate std;
 
+mod functions;
 mod matrix;
 pub mod texture;
 mod vector;
