@@ -10,6 +10,7 @@
 * `assert_naga_rust_rt_version()` allows checking the version in use.
   This will be used to catch incompatibilities between the `naga-rust-back` version and the `naga-rust-rt` version.
 * `Vec*::select_s()`
+* The `pack*()` and `unpack*()` family of functions from WGSL is now implemented.
 
 ### Changed
 

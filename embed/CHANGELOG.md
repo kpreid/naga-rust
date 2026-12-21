@@ -5,6 +5,7 @@
 ### Added
 
 * Improved support for global variables without initializers.
+* The `pack*()` and `unpack*()` family of functions from WGSL is now implemented.
 
 ## 0.3.3 (2026-12-17)
 

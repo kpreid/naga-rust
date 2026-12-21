@@ -880,6 +880,7 @@ dependencies = [
  "exhaust",
  "naga-rust-macros",
  "naga-rust-rt",
+ "paste",
  "pretty_assertions",
 ]
 
@@ -899,6 +900,7 @@ name = "naga-rust-rt"
 version = "0.5.0"
 dependencies = [
  "bytemuck",
+ "half",
  "mutants",
  "num-traits",
  "paste",
