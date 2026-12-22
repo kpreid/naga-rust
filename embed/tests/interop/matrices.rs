@@ -5,6 +5,10 @@ use naga_rust_embed::rt::{self, Vec4};
 use naga_rust_embed::wgsl;
 use naga_rust_rt::{Mat4x4, Vec2};
 
+// -------------------------------------------------------------------------------------------------
+
+// determinant() is tested in `math_functions.rs`
+
 #[test]
 fn transpose() {
     wgsl!(

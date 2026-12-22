@@ -4,7 +4,7 @@
 
 use std::f32::consts as f32c;
 
-use naga_rust_embed::rt::{Scalar, Vec2, Vec3, Vec4};
+use naga_rust_embed::rt::{Mat2x2, Mat3x3, Scalar, Vec2, Vec3, Vec4};
 use naga_rust_embed::wgsl;
 
 // TODO: This test suite should include a test for every variant of `naga::MathFunction`,
@@ -42,9 +42,15 @@ trait ApproxEq<Rhs = Self> {
     fn approx_eq(self, other: Rhs, epsilon: Self::Elem) -> bool;
 }
 impl ApproxEq for i32 {
-    type Elem = i32;
+    type Elem = u32;
     fn approx_eq(self, other: Self, epsilon: Self::Elem) -> bool {
-        (self - other).abs() <= epsilon
+        self.abs_diff(other) <= epsilon
+    }
+}
+impl ApproxEq for u32 {
+    type Elem = u32;
+    fn approx_eq(self, other: Self, epsilon: Self::Elem) -> bool {
+        self.abs_diff(other) <= epsilon
     }
 }
 impl ApproxEq for f32 {
@@ -159,7 +165,72 @@ math_function_test!(
 );
 
 // TODO: cosh
-// TODO: count*
+
+// vector form not tested because it is trivially macro-generated componentwise
+math_function_test!(
+    count_leading_zeros_i,
+    "fn shim(x: i32) -> i32 { return countLeadingZeros(x); }",
+    epsilon = 0,
+    [((1), 31), ((2), 30), ((1 << 30), 1), ((-1), 0), ((-10), 0)]
+);
+math_function_test!(
+    count_leading_zeros_u,
+    "fn shim(x: u32) -> u32 { return countLeadingZeros(x); }",
+    epsilon = 0,
+    [
+        ((1), 31),
+        ((2), 30),
+        ((1 << 30), 1),
+        ((1 << 31), 0),
+        ((u32::MAX), 0)
+    ]
+);
+
+// vector form not tested because it is trivially macro-generated componentwise
+math_function_test!(
+    count_one_bits_i,
+    "fn shim(x: i32) -> i32 { return countOneBits(x); }",
+    epsilon = 0,
+    [
+        ((0b1), 1),
+        ((0b10), 1),
+        ((0b11), 2),
+        ((0b1000_0010_0100), 3),
+        ((-1), 32),
+        ((-2), 31),
+    ]
+);
+math_function_test!(
+    count_one_bits_u,
+    "fn shim(x: u32) -> u32 { return countOneBits(x); }",
+    epsilon = 0,
+    [
+        ((0b1), 1),
+        ((0b10), 1),
+        ((0b11), 2),
+        ((0b1000_0010_0100), 3),
+    ]
+);
+
+// vector form not tested because it is trivially macro-generated componentwise
+math_function_test!(
+    count_trailing_zeros_i,
+    "fn shim(x: i32) -> i32 { return countTrailingZeros(x); }",
+    epsilon = 0,
+    [((1), 0), ((2), 1), ((1 << 30), 30), ((-1), 0), ((-2), 1)]
+);
+math_function_test!(
+    count_trailing_zeros_u,
+    "fn shim(x: u32) -> u32 { return countTrailingZeros(x); }",
+    epsilon = 0,
+    [
+        ((1), 0),
+        ((2), 1),
+        ((1 << 30), 30),
+        ((1 << 31), 31),
+        ((u32::MAX), 0)
+    ]
+);
 
 math_function_test!(
     cross,
@@ -181,8 +252,62 @@ math_function_test!(
     ]
 );
 
-// TODO: degrees
-// TODO: determinant
+math_function_test!(
+    degrees,
+    "fn shim(x: f32) -> f32 { return degrees(x); }",
+    epsilon = 0.,
+    [
+        ((0.), 0.),
+        // TODO: additional test cases require an epsilon
+    ]
+);
+
+math_function_test!(
+    determinant_2x2,
+    "fn shim(m: mat2x2f) -> f32 { return determinant(m); }",
+    epsilon = 0.,
+    [
+        ((Mat2x2::ZERO), 0.),
+        ((Mat2x2::new(Vec2::new(2., 0.), Vec2::new(0., 3.))), 6.),
+        (
+            (Mat2x2::new(Vec2::new(100., 2.), Vec2::new(3., 100.))),
+            9994.
+        )
+    ]
+);
+
+math_function_test!(
+    determinant_3x3,
+    "fn shim(m: mat3x3f) -> f32 { return determinant(m); }",
+    epsilon = 0.,
+    [
+        ((Mat3x3::ZERO), 0.),
+        (
+            (Mat3x3::new(
+                Vec3::new(2., 0., 0.),
+                Vec3::new(0., 3., 0.),
+                Vec3::new(0., 0., 5.)
+            )),
+            30.
+        ),
+        (
+            (Mat3x3::new(
+                Vec3::new(100., 2., 0.),
+                Vec3::new(3., 100., 0.),
+                Vec3::new(0., 0., 1.)
+            )),
+            9994.
+        ),
+        (
+            (Mat3x3::new(
+                Vec3::new(1., 2., 3.),
+                Vec3::new(4., 5., 6.),
+                Vec3::new(7., 8., 10.)
+            )),
+            -3.
+        ),
+    ]
+);
 
 math_function_test!(
     distance,
@@ -194,20 +319,114 @@ math_function_test!(
     )]
 );
 
-// TODO: dot*
-// TODO: exp
+// TODO: dot*Packed
+
+math_function_test!(
+    exp,
+    "fn shim(x: f32) -> f32 { return exp(x); }",
+    epsilon = 1e-5,
+    [((0.0), 1.0), ((1.0), 1.0f32.exp()), ((2.0), 2.0f32.exp()),]
+);
+
 // TODO: extractBits
-// TODO: faceForward
+
+const VX: Vec3<f32> = Vec3::new(1., 0., 0.);
+const VY: Vec3<f32> = Vec3::new(0., 1., 0.);
+const VZ: Vec3<f32> = Vec3::new(0., 0., 1.);
+const VARB: Vec3<f32> = Vec3::new(1., 2., 3.);
+math_function_test!(
+    face_forward_3f,
+    "fn shim(x: vec3f, v1: vec3f, v2: vec3f) -> vec3f { return faceForward(x, v1, v2); }",
+    epsilon = 0.,
+    [
+        // positive dot product
+        ((VARB, VX, VX + VY), -VARB),
+        // zero dot product
+        ((VARB, VX, VY), -VARB),
+        ((VARB, VX, VZ), -VARB),
+        ((VARB, VX, -VY), -VARB),
+        ((VARB, VX, -VZ), -VARB),
+        ((VARB, VX, -VX), VARB),
+        // negative dot product
+        ((VARB, VX, -VX + VY), VARB),
+    ]
+);
+
 // TODO: first*
-// TODO: floor
-// TODO: fma
-// TODO: fract
+
+math_function_test!(
+    floor,
+    "fn shim(x: f32) -> f32 { return floor(x); }",
+    epsilon = 0.,
+    [((1.5), 1.0), ((-1.5), -2.0)]
+);
+
+math_function_test!(
+    fma,
+    "fn shim(x: f32, y: f32, z: f32) -> f32 { return fma(x, y, z); }",
+    epsilon = 0.,
+    [((2., 3., 4.), 10.)]
+);
+
+math_function_test!(
+    fract,
+    "fn shim(x: f32) -> f32 { return fract(x); }",
+    epsilon = 0.,
+    [
+        ((-1.25), 0.75),
+        ((-1.00), 0.00),
+        ((-0.75), 0.25),
+        ((-0.50), 0.50),
+        ((-0.25), 0.75),
+        ((-0.00), 0.00),
+        ((0.00), 0.00),
+        ((0.25), 0.25),
+        ((0.50), 0.50),
+        ((0.75), 0.75),
+        ((1.00), 0.00),
+        ((1.25), 0.25),
+    ]
+);
+
 // TODO: frexp
 // TODO: insertBits
-// TODO: inverseSqrt
+
+math_function_test!(
+    inverse_sqrt,
+    "fn shim(x: f32) -> f32 { return inverseSqrt(x); }",
+    epsilon = 0.,
+    [((4.0), 0.5), ((16.0), 0.25)]
+);
+
 // TODO: ldexp
-// TODO: length
-// TODO: log, log2
+
+math_function_test!(
+    length,
+    "fn shim(x: vec3f) -> f32 { return length(x); }",
+    epsilon = 0.,
+    [
+        ((Vec3::new(0., 0., 0.)), 0.),
+        ((Vec3::new(1., 0., 0.)), 1.),
+        ((Vec3::new(0., 2., 0.)), 2.),
+        ((Vec3::new(0., 0., 3.)), 3.),
+        ((Vec3::new(-1., 0., 0.)), 1.),
+        ((Vec3::new(3., 4., 0.)), 5.),
+    ]
+);
+
+math_function_test!(
+    log,
+    "fn shim(x: f32) -> f32 { return log(x); }",
+    epsilon = 1e-6,
+    [((1.0), 0.0), ((2.0), 2.0f32.ln()), ((3.0), 3.0f32.ln()),]
+);
+
+math_function_test!(
+    log2,
+    "fn shim(x: f32) -> f32 { return log2(x); }",
+    epsilon = 1e-6,
+    [((1.0), 0.0), ((2.0), 1.0), ((4.0), 2.0)]
+);
 
 math_function_test!(
     max_float,
@@ -295,14 +514,68 @@ math_function_test!(
 );
 
 // TODO: modf
-// TODO: normalize
+
+math_function_test!(
+    normalize,
+    "fn shim(x: vec3f) -> vec3f { return normalize(x); }",
+    epsilon = 0.,
+    [
+        ((Vec3::new(1., 0., 0.)), Vec3::new(1., 0., 0.)),
+        ((Vec3::new(0., 2., 0.)), Vec3::new(0., 1., 0.)),
+        ((Vec3::new(0., 0., 3.)), Vec3::new(0., 0., 1.)),
+        ((Vec3::new(-1., 0., 0.)), Vec3::new(-1., 0., 0.)),
+    ]
+);
+
 // TODO: MathFunction::Outer (not documented, not WGSL)
-// TODO: pow
+
+math_function_test!(
+    pow,
+    "fn shim(a: f32, b: f32) -> f32 { return pow(a, b); }",
+    epsilon = 1e-5, // Miri's randomization is indiscriminate
+    [
+        ((0., 1.), 0.),
+        ((0., 2.), 0.),
+        ((1., 0.), 1.),
+        ((1., 1.), 1.),
+        ((1., 2.), 1.),
+        ((2., 0.), 1.),
+        ((2., 1.), 2.),
+        ((2., 2.), 4.),
+    ]
+);
+
 // TODO: quantizeToF16
-// TODO: radians
+
+math_function_test!(
+    radians,
+    "fn shim(x: f32) -> f32 { return radians(x); }",
+    epsilon = 1e-6,
+    [
+        ((0.), 0.),
+        ((90.), f32c::FRAC_PI_2),
+        ((180.), f32c::PI),
+        ((270.), f32c::PI * 1.5),
+    ]
+);
+
 // TODO: reflect
 // TODO: refract
-// TODO: sign
+
+math_function_test!(
+    sign,
+    "fn shim(x: f32) -> f32 { return sign(x); }",
+    epsilon = 0.,
+    [
+        ((-1.5), -1.),
+        ((-1.0), -1.),
+        ((-0.5), -1.),
+        ((-0.), 0.), // we are allowed to not care about signed zero, and the == we do here doesn't care either
+        ((0.), 0.),
+        ((1.), 1.),
+        ((100.), 1.),
+    ]
+);
 
 math_function_test!(
     sin,
@@ -326,9 +599,57 @@ math_function_test!(
     ]
 );
 
-// TODO: sqrt
-// TODO: step
-// TODO: tan
-// TODO: tanh
-// TODO: transpose
-// TODO: trunc
+math_function_test!(
+    sqrt,
+    "fn shim(x: f32) -> f32 { return sqrt(x); }",
+    epsilon = 0.,
+    [
+        ((0.), 0.),
+        ((1.), 1.),
+        ((4.), 2.),
+        ((9.), 3.),
+        // TODO: additional test cases require an epsilon
+    ]
+);
+
+math_function_test!(
+    step,
+    "fn shim(edge: f32, x: f32) -> f32 { return step(edge, x); }",
+    epsilon = 0.,
+    [
+        ((-1., -2.), 0.),
+        ((-1., -1.), 1.),
+        ((-1., 0.), 1.),
+        ((-0., -1.), 0.),
+        ((-0., 0.), 1.),
+        ((-0., 1.), 1.),
+        ((0., -1.), 0.),
+        ((0., 0.), 1.),
+        ((0., 1.), 1.),
+        ((1., 0.), 0.),
+        ((1., 1.), 1.),
+        ((1., 2.), 1.),
+    ]
+);
+
+// TODO: tan, tanh (will need an epsilon)
+
+// transpose() is tested in `matrices.rs`
+
+math_function_test!(
+    trunc,
+    "fn shim(x: f32) -> f32 { return trunc(x); }",
+    epsilon = 0.,
+    [
+        ((-2.0), -2.),
+        ((-1.5), -1.),
+        ((-1.0), -1.),
+        ((-0.5), 0.),
+        ((-0.0), 0.),
+        ((0.0), 0.),
+        ((0.5), 0.),
+        ((1.0), 1.),
+        ((1.5), 1.),
+        ((2.0), 2.),
+    ]
+);

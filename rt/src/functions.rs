@@ -1,5 +1,5 @@
-//! Built-in functions which are not overloaded for vector/matrix sizes or otherwise closely
-//! tied to the data types themselves.
+//! Built-in functions which are neither macro-generated for multiple vector/matrix sizes,
+//! nor closely tied to the data types themselves in any other way.
 
 #![allow(
     non_snake_case,
@@ -7,10 +7,12 @@
     reason = "using WGSL names rather than customizing in complex cases"
 )]
 
+use core::ops;
+
 // Note we don’t yet *expose* f16 of any flavor; this is just an implementation detail.
 use half::f16;
 
-use crate::{Scalar, Vec2, Vec4};
+use crate::{Mat2x2, Mat3x3, Scalar, Vec2, Vec4};
 
 // -------------------------------------------------------------------------------------------------
 
@@ -216,5 +218,36 @@ impl Vec4<u32> {
     #[inline]
     pub fn pack4xU8Clamp(self) -> Scalar<u32> {
         self.map(|c| c.clamp(0, u8::MAX as u32)).pack4xU8()
+    }
+}
+
+// -------------------------------------------------------------------------------------------------
+
+impl<T> Mat2x2<T> {
+    /// As per WGSL [`determinant()`](https://www.w3.org/TR/2026/CRD-WGSL-20261128/#determinant-builtin).
+    #[inline]
+    pub fn determinant(self) -> Scalar<T>
+    where
+        T: Copy + ops::Mul<Output = T> + ops::Sub<Output = T>,
+    {
+        Scalar(self.x.x * self.y.y - self.x.y * self.y.x)
+    }
+}
+
+impl<T> Mat3x3<T> {
+    /// As per WGSL [`determinant()`](https://www.w3.org/TR/2026/CRD-WGSL-20261128/#determinant-builtin).
+    #[inline]
+    pub fn determinant(self) -> Scalar<T>
+    where
+        T: Copy + ops::Mul<Output = T> + ops::Add<Output = T> + ops::Sub<Output = T>,
+    {
+        Scalar(
+            self.x.x * self.y.y * self.z.z
+                + self.x.y * self.y.z * self.z.x
+                + self.x.z * self.y.x * self.z.y
+                - self.x.z * self.y.y * self.z.x
+                - self.x.y * self.y.x * self.z.z
+                - self.x.x * self.y.z * self.z.y,
+        )
     }
 }

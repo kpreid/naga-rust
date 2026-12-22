@@ -1,5 +1,6 @@
 use core::{cmp, fmt, ops};
 
+use half::f16;
 use num_traits::ConstZero;
 
 // Provides float math functions without std.
@@ -174,6 +175,24 @@ macro_rules! impl_vector_integer_arithmetic {
                 $vec { $( $component: self.$component.max(low.$component).min(high.$component) ),*  }
             }
 
+            /// As per WGSL [`countLeadingZeros()`](https://www.w3.org/TR/2026/CRD-WGSL-20261128/#countLeadingZeros-builtin).
+            #[inline]
+            pub fn count_leading_zeros(self) -> Self {
+                $vec { $($component: self.$component.leading_zeros() as $int ),* }
+            }
+
+            /// As per WGSL [`countOneBits()`](https://www.w3.org/TR/2026/CRD-WGSL-20261128/#countOneBits-builtin).
+            #[inline]
+            pub fn count_one_bits(self) -> Self {
+                $vec { $($component: self.$component.count_ones() as $int ),* }
+            }
+
+            /// As per WGSL [`countTrailingZeros()`](https://www.w3.org/TR/2026/CRD-WGSL-20261128/#countTrailingZeros-builtin).
+            #[inline]
+            pub fn count_trailing_zeros(self) -> Self {
+                $vec { $($component: self.$component.trailing_zeros() as $int ),* }
+            }
+
             delegate_binary_methods_elementwise!({
                 max, min
             } ($($component)*));
@@ -309,6 +328,11 @@ macro_rules! impl_vector_float_arithmetic {
                 // std clamp() panics if low > high, which isn’t conformant
                 $vec { $( $component: self.$component.max(low.$component).min(high.$component) ),*  }
             }
+            /// As per WGSL [`degrees()`](https://www.w3.org/TR/2026/CRD-WGSL-20261128/#degrees-builtin).
+            #[inline]
+            pub fn degrees(self) -> Self {
+                $vec { $($component: self.$component.to_degrees() ),* }
+            }
             /// As per WGSL [`distance()`](https://www.w3.org/TR/2025/CRD-WGSL-20250322/#distance-builtin).
             #[inline]
             pub fn distance(self, rhs: Self) -> Scalar<$float> {
@@ -317,13 +341,30 @@ macro_rules! impl_vector_float_arithmetic {
             /// As per WGSL [`faceForward()`](https://www.w3.org/TR/2025/CRD-WGSL-20250322/#faceForward-builtin).
             #[inline]
             pub fn face_forward(self, e2: Self, e3: Self) -> Self {
-                // note this is Rust's definition of signum which has no zero
-                self * Scalar((-e2.dot(e3)).0.signum())
+                (-self).select_s(self, e2.dot(e3).elementwise_lt(Scalar(0.0)))
+            }
+            /// As per WGSL [`fract()`](https://www.w3.org/TR/2026/CRD-WGSL-20261128/#fract-builtin).
+            ///
+            /// Note that this is not the same as the Rust definition of `fract()` for negative numbers.
+            #[inline]
+            pub fn fract(self) -> Self {
+                $vec { $($component: self.$component.rem_euclid(1.0) ),* }
+            }
+            /// As per WGSL [`inverseSqrt()`](https://www.w3.org/TR/2026/CRD-WGSL-20261128/#inverseSqrt-builtin).
+            #[inline]
+            pub fn inverse_sqrt(self) -> Self {
+                // there is no dedicated inverse sqrt function available
+                $vec { $($component: self.$component.sqrt().recip() ),* }
             }
             /// As per WGSL [`length()`](https://www.w3.org/TR/2025/CRD-WGSL-20250322/#length-builtin).
             #[inline]
             pub fn length(self) -> Scalar<$float> {
                 Scalar(self.dot(self).0.sqrt())
+            }
+            /// As per WGSL [`log()`](https://www.w3.org/TR/2026/CRD-WGSL-20261128/#log-builtin).
+            #[inline]
+            pub fn log(self) -> Self {
+                $vec { $($component: self.$component.ln() ),* }
             }
             /// As per WGSL [`mix()`](https://www.w3.org/TR/2026/CRD-WGSL-20260716/#mix-builtin),
             /// when the third argument is a scalar.
@@ -351,6 +392,11 @@ macro_rules! impl_vector_float_arithmetic {
             #[inline]
             pub fn normalize(self) -> Self {
                 self / self.length()
+            }
+            /// As per WGSL [`radians()`](https://www.w3.org/TR/2026/CRD-WGSL-20261128/#radians-builtin).
+            #[inline]
+            pub fn radians(self) -> Self {
+                $vec { $($component: self.$component.to_radians() ),* }
             }
             /// As per WGSL [`reflect()`](https://www.w3.org/TR/2025/CRD-WGSL-20250322/#reflect-builtin).
             #[inline]
@@ -380,21 +426,25 @@ macro_rules! impl_vector_float_arithmetic {
                 let t = ((self - edge0) / (edge1 - edge0)).saturate();
                 t * t * (Scalar(3.0) - Scalar(2.0) * t)
             }
+            /// As per WGSL [`step()`](https://www.w3.org/TR/2026/CRD-WGSL-20261128/#step-builtin).
+            #[inline]
+            pub const fn step(self, rhs: Self) -> Self {
+                $vec { $( $component: (self.$component <= rhs.$component) as u8 as $float ),* }
+            }
 
             // TODO: some more of these can be const
             delegate_unary_methods_elementwise!(const {
                 abs
             } ($($component)*));
             delegate_unary_methods_elementwise!({
-                acos, acosh, asin, asinh, atan, atanh, ceil, cos, cosh, exp, exp2, floor, fract, log2, round,
-                sin, sinh, tan, tanh, trunc, to_degrees, to_radians
+                acos, acosh, asin, asinh, atan, atanh, ceil, cos, cosh, exp, exp2, floor, log2, round,
+                sin, sinh, sqrt, tan, tanh, trunc, to_degrees, to_radians
             } ($($component)*));
             delegate_binary_methods_elementwise!({
                 atan2, max, min, powf
             } ($($component)*));
 
-            // TODO: modf, frexp, ldexp, cross, refract, step, smoothstep, inverse_sqrt,
-            // quantizeToF16, pack*,
+            // TODO: modf, frexp, ldexp, cross, refract, quantizeToF16,
         }
     }
 }
@@ -773,6 +823,15 @@ macro_rules! impl_vector_regular_fns {
         }
         impl $ty<u32> {
             pub fn abs(self) -> Self { self }
+        }
+
+        // Irregular float math
+        impl $ty<f32> {
+            pub fn quantize_to_f16(self) -> Self {
+                Self {
+                    $( $component: f16::from_f32(self.$component).to_f32() ),*
+                }
+            }
         }
 
         // Boolean-specific functions
