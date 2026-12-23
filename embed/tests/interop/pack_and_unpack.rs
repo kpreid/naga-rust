@@ -212,6 +212,7 @@ pack_unpack_test!(
     irreversible = [(0xffff_0000, Vec2::new(-f32::INFINITY, f32::INFINITY)),],
 );
 
+#[cfg(not(all(miri, target_arch = "aarch64")))] // avoid inline assembly
 pack_unpack_test!(
     2x16float,
     "fn pack(x: vec2f) -> u32 { return pack2x16float(x); }
