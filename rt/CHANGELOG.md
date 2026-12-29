@@ -9,8 +9,20 @@
 * `Mat*` types now have a `ZERO` constant and implementations of the zero traits.
 * `assert_naga_rust_rt_version()` allows checking the version in use.
   This will be used to catch incompatibilities between the `naga-rust-back` version and the `naga-rust-rt` version.
+* `{Mat2x2, Mat3x3}::determinant()`
+* `Vec*::count_leading_zeros()`
+* `Vec*::count_one_bits()`
+* `Vec*::count_trailing_zeros()`
+* `Vec*::extract_bits()`
+* `Vec*::insert_bits()`
+* `Vec*::inverse_sqrt()`
+* `Vec*::log()`
+* `Vec*::pack*()`
+* `Vec*::quantize_to_f16()`
+* `Vec*::reverse_bits()`
 * `Vec*::select_s()`
-* The `pack*()` and `unpack*()` family of functions from WGSL is now implemented.
+* `Vec*::step()`
+* `Vec*::unpack*()`
 
 ### Changed
 

@@ -5,7 +5,28 @@
 ### Added
 
 * Improved support for global variables without initializers.
-* The `pack*()` and `unpack*()` family of functions from WGSL is now implemented.
+* More built-in functions are supported:
+    * `countLeadingZeros()`
+    * `countOneBits()`
+    * `countTrailingZeros()`
+    * `determinant()` for 2×2 and 3×3 matrices
+    * `extractBits()`
+    * `insertBits()`
+    * `inverseSqrt()`
+    * `log()`
+    * `pack*()`
+    * `quantizeToF16()`
+    * `reverseBits()`
+    * `step()`
+    * `unpack*()`
+
+### Changed
+
+* The name `resources` is no longer reserved as if it were a keyword.
+
+### Fixed
+
+* `fract()` now behaves correctly on negative numbers.
 
 ## 0.3.3 (2026-12-17)
 
