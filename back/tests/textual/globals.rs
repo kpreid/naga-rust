@@ -265,3 +265,32 @@ fn globals_and_resources_enabled_but_empty() {
         }
     );
 }
+
+#[test]
+fn global_variable_name_collision_with_resources_field() {
+    assert_eq!(
+        translate(
+            Config::new()
+                .global_struct("Globals")
+                .resource_struct("Resources"),
+            r"var<private> resources: i32 = 0;"
+        ),
+        indoc::indoc! {
+            "
+            struct Resources {
+            }
+            struct Globals<'g> {
+                resources: &'g Resources,
+                resources_: ::naga_rust_rt::Scalar<i32>,
+            }
+            impl<'g> Globals<'g> {
+                const fn new(resources: &'g Resources) -> Self {
+                    Self { resources, resources_: ::naga_rust_rt::Scalar(0i32) }
+                }
+            }
+            impl<'g> Globals<'g> {
+            }
+            "
+        }
+    );
+}
