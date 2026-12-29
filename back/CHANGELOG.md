@@ -11,10 +11,25 @@
   struct Foo { x: i32 }
   var<private> foo: Foo;
   ```
+* More built-in functions are supported:
+    * `countLeadingZeros()`
+    * `countOneBits()`
+    * `countTrailingZeros()`
+    * `determinant()` for 2×2 and 3×3 matrices
+    * `extractBits()`
+    * `insertBits()`
+    * `inverseSqrt()`
+    * `log()`
+    * `pack*()`
+    * `quantizeToF16()`
+    * `reverseBits()`
+    * `step()`
+    * `unpack*()`
 
 ### Changed
 
 * Translated code requires `naga-rust-rt` version 0.6.0 or later.
+* The name `resources` is no longer reserved as if it were a keyword.
 
 ## 0.5.1 (2026-12-17)
 
