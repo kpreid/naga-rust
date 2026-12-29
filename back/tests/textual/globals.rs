@@ -280,12 +280,12 @@ fn global_variable_name_collision_with_resources_field() {
             struct Resources {
             }
             struct Globals<'g> {
-                resources: &'g Resources,
-                resources_: ::naga_rust_rt::Scalar<i32>,
+                resources_1: &'g Resources,
+                resources: ::naga_rust_rt::Scalar<i32>,
             }
             impl<'g> Globals<'g> {
-                const fn new(resources: &'g Resources) -> Self {
-                    Self { resources, resources_: ::naga_rust_rt::Scalar(0i32) }
+                const fn new(resources_1: &'g Resources) -> Self {
+                    Self { resources_1, resources: ::naga_rust_rt::Scalar(0i32) }
                 }
             }
             impl<'g> Globals<'g> {

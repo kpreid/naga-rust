@@ -40,9 +40,6 @@ pub(crate) fn ident<'a>(string: impl Into<Cow<'a, str>>) -> Ident {
 }
 
 impl Ident {
-    /// Field name used for the resource struct in the global struct.
-    pub const RESOURCES: Self = Self(Cow::Borrowed("resources"));
-
     pub const NEW: Self = Self(Cow::Borrowed("new"));
     pub const DEFAULT: Self = Self(Cow::Borrowed("default"));
     pub const ZERO_CONST: Self = Self(Cow::Borrowed("ZERO"));
