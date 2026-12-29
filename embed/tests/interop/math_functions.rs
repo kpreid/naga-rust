@@ -328,7 +328,39 @@ math_function_test!(
     [((0.0), 1.0), ((1.0), 1.0f32.exp()), ((2.0), 2.0f32.exp()),]
 );
 
-// TODO: extractBits
+math_function_test!(
+    extract_bits_signed,
+    "fn shim(e: i32, offset: u32, count: u32) -> i32 { return extractBits(e, offset, count); }",
+    epsilon = 0,
+    [
+        // Spec: "The result is 0 if c is 0."
+        ((0b0111_0000_1111_1111, 0, 0), 0),
+        ((0b0111_0000_1111_1111, 1, 0), 0),
+        ((-0b0111_0000_1111_1111, 0, 0), 0),
+        ((-0b0111_0000_1111_1111, 1, 0), 0),
+        // Other cases
+        ((0b0001_0010_1011_0111, 0, 4), 0b0111),
+        ((0b0001_0010_1011_0111, 4, 4), -0b101),
+        ((0b0001_0010_1011_0111, 7, 1), -0b1),
+        ((0b1001_0010_1011_0111_u32.cast_signed(), 0, 4), 0b0111),
+        ((0b1001_0010_1011_0111_u32.cast_signed(), 4, 4), -0b0101),
+    ]
+);
+
+math_function_test!(
+    extract_bits_unsigned,
+    "fn shim(e: u32, offset: u32, count: u32) -> u32 { return extractBits(e, offset, count); }",
+    epsilon = 0,
+    [
+        ((0b0111_0000_1111_1111, 0, 0), 0),
+        ((0b0111_0000_1111_1111, 1, 0), 0),
+        ((0b0111_0000_1111_1111, 0, 0), 0),
+        ((0b0111_0000_1111_1111, 1, 0), 0),
+        ((0b0001_0010_1011_0111, 0, 4), 0b0111),
+        ((0b0001_0010_1011_0111, 4, 4), 0b1011),
+        ((0b0001_0010_1011_0111, 7, 1), 0b1),
+    ]
+);
 
 const VX: Vec3<f32> = Vec3::new(1., 0., 0.);
 const VY: Vec3<f32> = Vec3::new(0., 1., 0.);
@@ -389,7 +421,21 @@ math_function_test!(
 );
 
 // TODO: frexp
-// TODO: insertBits
+
+math_function_test!(
+    insert_bits,
+    "fn shim(e: u32, newbits: u32, offset: u32, count: u32) -> u32 {
+        return insertBits(e, newbits,  offset, count);
+    }",
+    epsilon = 0,
+    [
+        // Note: 0xA = 0b1010 and 0xC = 0b1100 used as test bytes because they exercise
+        // overwriting and preserving bits.
+        ((0xAAAA_AAAA, 0xCCCC_CCCC, 0, 0), 0xAAAA_AAAA), // no change
+        ((0xAAAA_AAAA, 0x0000_CCCC, 8, 16), 0xAACC_CCAA),
+        ((0x0000_4321, 0x0000_8765, 16, 16), 0x8765_4321),
+    ]
+);
 
 math_function_test!(
     inverse_sqrt,
@@ -561,6 +607,28 @@ math_function_test!(
 
 // TODO: reflect
 // TODO: refract
+
+math_function_test!(
+    reverse_bits_signed,
+    "fn shim(x: i32) -> i32 { return reverseBits(x); }",
+    epsilon = 0,
+    [
+        ((2), 0x4000_0000),
+        ((0x4000_0000), 2),
+        ((1), -0x8000_0000),
+        ((-0x8000_0000), 1),
+    ]
+);
+math_function_test!(
+    reverse_bits_unsigned,
+    "fn shim(x: u32) -> u32 { return reverseBits(x); }",
+    epsilon = 0,
+    [
+        ((1), 0x8000_0000),
+        ((0x8000_0000), 1),
+        ((0xFF0F_0F00), 0x00F0_F0FF),
+    ]
+);
 
 math_function_test!(
     sign,
