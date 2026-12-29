@@ -44,7 +44,6 @@ const KEYWORDS_2024_SLICE: &[&str] = &[
     "pub",
     "raw",
     "ref",
-    "resources", // not a Rust keyword; reserved for ourselves.
     "return",
     "safe",
     "self",

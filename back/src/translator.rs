@@ -39,6 +39,7 @@ pub struct Translator {
     names: naga::FastHashMap<NameKey, String>,
     namer: proc::Namer,
     named_expressions: naga::FastIndexMap<Handle<Expression>, ra::Ident>,
+    resources_field_name: Option<ra::Ident>,
 }
 
 impl Translator {
@@ -50,6 +51,7 @@ impl Translator {
             names: naga::FastHashMap::default(),
             namer: proc::Namer::default(),
             named_expressions: naga::FastIndexMap::default(),
+            resources_field_name: None,
         }
     }
 
@@ -59,6 +61,7 @@ impl Translator {
             names,
             namer,
             named_expressions,
+            resources_field_name,
         } = self;
         names.clear();
         namer.reset(
@@ -69,6 +72,11 @@ impl Translator {
             &[FN_INTERNAL_TYPES_PREFIX],
             &mut self.names,
         );
+
+        // Give the resources field a unique name, if we need one.
+        *resources_field_name = (config.global_struct.is_some()
+            && config.resource_struct.is_some())
+        .then(|| ra::ident(namer.call("resources")));
 
         // TODO: We actually want to say “treat this as reserved but do not rename it”,
         // but Namer doesn’t have that option
@@ -211,7 +219,7 @@ impl Translator {
                     global_struct_fields.push(ra::Field {
                         attributes: vec![],
                         visibility,
-                        name: ra::Ident::RESOURCES,
+                        name: self.resource_struct_name(),
                         ty: ref_to_resources_ty.clone(),
                     });
                 }
@@ -242,7 +250,7 @@ impl Translator {
                     // struct is needed.
                     parameters: if let Some(ref_to_resources_ty) = ref_to_resources_ty {
                         vec![(
-                            ra::Pattern::Binding(ra::Ident::RESOURCES),
+                            ra::Pattern::Binding(self.resource_struct_name()),
                             ref_to_resources_ty,
                         )]
                     } else {
@@ -255,8 +263,8 @@ impl Translator {
                         if self.config.resource_struct.is_some() {
                             // Note that we reserve the name “resources” using the keyword set.
                             fields.push((
-                                ra::Ident::RESOURCES,
-                                ra::Expr::Ident(ra::Ident::RESOURCES),
+                                self.resource_struct_name(),
+                                ra::Expr::Ident(self.resource_struct_name()),
                             ));
                         }
                         for (handle, global, _) in GlobalLocation::Variable.filter(module) {
@@ -1553,7 +1561,7 @@ impl Translator {
                 indirection = GlobalTranslation::get(module, global).global_expr_indirection;
 
                 ra::Expr::NamedField(
-                    Box::new(self.config.global_field_access_expr(module, global)),
+                    Box::new(self.global_field_access_expr(module, global)),
                     self.name(&NameKey::GlobalVariable(handle)),
                 )
             }
@@ -2015,6 +2023,26 @@ impl Translator {
         ra::Expr::call_rt(ra::RtItem::ZeroFn, [])
     }
 
+    /// Returns the expression for the struct whose fields are the translation of
+    /// shader global variables.
+    pub(crate) fn global_field_access_expr(
+        &self,
+        module: &Module,
+        variable: &naga::GlobalVariable,
+    ) -> ra::Expr {
+        match (
+            GlobalTranslation::get(module, variable).location,
+            &self.config.global_struct,
+        ) {
+            // If we have both resource struct and global struct, the resource struct is
+            // nested inside the global struct.
+            (GlobalLocation::Resource, Some(_)) => {
+                ra::Expr::NamedField(Box::new(ra::Expr::Self_), self.resource_struct_name())
+            }
+            (GlobalLocation::Resource, None) | (GlobalLocation::Variable, _) => ra::Expr::Self_,
+        }
+    }
+
     fn translate_global_variable_to_struct_field(
         &self,
         module: &Module,
@@ -2311,6 +2339,16 @@ impl Translator {
 
     fn name(&self, key: &NameKey) -> ra::Ident {
         ra::ident(&self.names[key])
+    }
+
+    /// Get the name of the resource struct field in the global struct.
+    ///
+    /// Panics if called without both structs being configured.
+    fn resource_struct_name(&self) -> ra::Ident {
+        self.resources_field_name
+            .as_ref()
+            .expect("resource struct is needed but was not given a field name")
+            .clone()
     }
 
     /// Extract the doc comments for a module element, with leading "/// " stripped because Naga doesn’t,

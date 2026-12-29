@@ -1,10 +1,8 @@
 use alloc::borrow::Cow;
-use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::logic::{GlobalLocation, GlobalTranslation};
 use crate::ra;
 
 // -------------------------------------------------------------------------------------------------
@@ -238,26 +236,6 @@ impl Config {
         match self.global_struct {
             Some(ref name) => Some(name),
             None => self.resource_struct.as_ref(),
-        }
-    }
-
-    /// Returns the expression for the struct whose fields are the translation of
-    /// shader global variables.
-    pub(crate) fn global_field_access_expr(
-        &self,
-        module: &naga::Module,
-        variable: &naga::GlobalVariable,
-    ) -> ra::Expr {
-        match (
-            GlobalTranslation::get(module, variable).location,
-            &self.global_struct,
-        ) {
-            // If we have both resource struct and global struct, the resource struct is
-            // nested inside the global struct.
-            (GlobalLocation::Resource, Some(_)) => {
-                ra::Expr::NamedField(Box::new(ra::Expr::Self_), ra::Ident::RESOURCES)
-            }
-            (GlobalLocation::Resource, None) | (GlobalLocation::Variable, _) => ra::Expr::Self_,
         }
     }
 
