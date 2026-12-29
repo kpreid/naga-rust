@@ -193,6 +193,45 @@ macro_rules! impl_vector_integer_arithmetic {
                 $vec { $($component: self.$component.trailing_zeros() as $int ),* }
             }
 
+            /// As per WGSL [`extractBits()`](https://www.w3.org/TR/2026/CRD-WGSL-20261128/#extractBits-signed-builtin).
+            pub fn extract_bits(self, offset: Scalar<u32>, count: Scalar<u32>) -> Self {
+                let o = offset.0.min(<$int>::BITS);
+                let c = count.0.min(<$int>::BITS - o);
+
+                if c == 0 {
+                    $vec::ZERO
+                } else {
+                    // Compute shifts such that we can get sign extension out of the right shift.
+                    let shift_upward = <$int>::BITS - (o + c);
+                    let shift_downward = (o + shift_upward);
+
+                    $vec { $(
+                        $component: (self.$component << shift_upward >> shift_downward)
+                    ),* }
+                }
+            }
+
+            /// As per WGSL [`insertBits()`](https://www.w3.org/TR/2026/CRD-WGSL-20261128/#insertBits-signed-builtin).
+            pub fn insert_bits(self, newbits: $vec<$int>, offset: Scalar<u32>, count: Scalar<u32>) -> Self {
+                let o = offset.0.min(<$int>::BITS);
+                let c = count.0.min(<$int>::BITS - o);
+                let mask = ((1 << c) - 1) << o;
+
+                if c == 0 {
+                    self
+                } else {
+                    $vec { $(
+                        $component: (self.$component & !mask) | ((newbits.$component << o) & mask)
+                    ),* }
+                }
+            }
+
+            /// As per WGSL [`reverseBits()`](https://www.w3.org/TR/2026/CRD-WGSL-20261128/#reverseBits-builtin).
+            #[inline]
+            pub fn reverse_bits(self) -> Self {
+                $vec { $($component: self.$component.reverse_bits() ),* }
+            }
+
             delegate_binary_methods_elementwise!({
                 max, min
             } ($($component)*));
